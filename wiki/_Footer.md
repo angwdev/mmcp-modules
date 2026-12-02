@@ -1,0 +1,1 @@
+[mmcp-modules](https://github.com/angwdev/mmcp-modules) · [MMCP](https://github.com/angwdev/mmcp/wiki) · [hermes-mmcp](https://github.com/angwdev/hermes-mmcp/wiki) · MIT license. Third-party plugin names belong to their authors, and this project doesn't distribute their jars.

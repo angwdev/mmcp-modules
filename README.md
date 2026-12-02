@@ -1,35 +1,38 @@
 # MMCP modules
 
-MMCP's integrations with other Paper plugins. Each is its own small plugin (`mmcp-<id>.jar`) that adds typed
-MCP tools, and for some plugins skills and a searchable docs pack, to
-[MMCP](https://github.com/angwdev/mmcp), the MCP server that runs inside a Paper server.
+These are the plugin integrations for [MMCP](https://github.com/angwdev/mmcp), the Paper plugin that runs an MCP
+server inside your Minecraft server. Each module is a small plugin of its own (`mmcp-<id>.jar`) that gives MCP
+clients and the in-game agent tools for one third-party plugin: LuckPerms permissions, WorldGuard regions,
+Citizens NPCs and so on. A few modules also bring skills (step-by-step recipes) and a searchable docs pack.
 
-The modules are ordinary MMCP addons. They are built only against MMCP's public API (`net.angw:mmcp-api`) and
-their target plugin, in the same way as anyone else's addon; MMCP's core does not know them.
+The modules are ordinary MMCP addons. They compile only against MMCP's public API (`net.angw:mmcp-api`) and the
+target plugin, the same way anyone else's addon would, and MMCP's core doesn't know about them. The full
+documentation is in the [wiki](https://github.com/angwdev/mmcp-modules/wiki).
 
 ## Install
 
-Put `MMCP.jar` in `plugins/`, then the `mmcp-<id>.jar` of each module whose plugin your server runs, and
-restart. A module whose plugin is missing logs one line ("... is not enabled, so this module stays idle")
-and does nothing. `mmcp_catalog` lists every module with its state, tools, skills and docs.
+Put `MMCP.jar` in `plugins/`, add the `mmcp-<id>.jar` for each plugin your server runs, and restart. If a
+module's plugin is missing, the module logs one line ("... is not enabled, so this module stays idle") and does
+nothing else. The `mmcp_catalog` tool lists every module with its state, tools, skills and docs.
 
-Turn one off without removing the jar with `disabled-addons: [<id>]` in MMCP's `config.yml`, then
-`/mmcp reload`. A module keeps its own files in `plugins/MMCP-<Name>/`; backups of the plugin data it
-changes go to `plugins/MMCP/backups/<id>/`.
+To turn a module off without removing the jar, add its id to `disabled-addons` in MMCP's `config.yml` and run
+`/mmcp reload`. A module keeps its own files in `plugins/MMCP-<Name>/`, and backups of the plugin data it changes
+go to `plugins/MMCP/backups/<id>/`.
 
-Each module's limits, timeouts and lists are settings in `plugins/MMCP-<Name>/config.yml` (every key with its
-default and range in a comment), written on the module's first start and read again on `/mmcp reload`. The
+Each module's limits, timeouts and lists live in `plugins/MMCP-<Name>/config.yml`. The module writes that file on
+its first start, with every key's default and range in a comment, and reads it again on `/mmcp reload`. The
 defaults are the values the modules used before they had settings. A newer jar adds its new keys and keeps your
-values. Needs MMCP 0.2.0 or later (API 1.4).
+values. The modules need MMCP 0.2.0 or later (API 1.4).
 
 ## Modules
 
-ᴬ ADMIN, ᴰ DESTRUCTIVE (two-step); everything else is READ (`*_query`, …) or WRITE.
+ᴬ marks an ADMIN tool and ᴰ a DESTRUCTIVE one (two-step: preview first, then confirm). Every other tool is READ
+or WRITE.
 
 | Module (jar) | Plugins | Tools |
 |---|---|---|
 | `luckperms` | LuckPerms | `luckperms_query`, `luckperms_edit`, `luckperms_delete`ᴰ |
-| `worldguard` | WorldGuard | `worldguard_query`, `worldguard_edit`, `worldguard_remove`ᴰ; the agent body's region checks |
+| `worldguard` | WorldGuard | `worldguard_query`, `worldguard_edit`, `worldguard_remove`ᴰ, `worldguard_restore`ᴰ; region checks for the agent body |
 | `coreprotect` | CoreProtect | `coreprotect_query`, `coreprotect_rollback`ᴰ; logs MMCP's own block changes |
 | `worldedit` | WorldEdit or FAWE | `worldedit_query`, `worldedit_edit`, `worldedit_apply`ᴰ |
 | `vault` | Vault | `vault_query`, `vault_edit` |
@@ -45,49 +48,41 @@ values. Needs MMCP 0.2.0 or later (API 1.4).
 | `squaremap` | squaremap | `squaremap_query`, `squaremap_edit` |
 | `chunky` | Chunky | `chunky_query`, `chunky_edit` |
 | `realisticseasons` | RealisticSeasons | `realisticseasons_query`, `realisticseasons_edit` |
-| `chatcontrol` | ChatControl | `chatcontrol_query`, `chatcontrol_edit`; the agent's private chat channel (players who log in still writing in it are reminded) |
+| `chatcontrol` | ChatControl | `chatcontrol_query`, `chatcontrol_edit`; the agent's private chat channel |
 | `floodgate` | Floodgate | `floodgate_query`, `floodgate_edit` |
-| `citizens` | Citizens | `npc_query`, `npc_create`, `npc_edit` (incl. `pause_pathfinding`: a walking NPC stops while a player is near), `npc_shop`, `npc_commands`ᴬ, `npc_remove`ᴰ, `npc_restore`ᴰ; the old `citizens_*` names stay as deprecated aliases |
-| `denizen` | Denizen | `denizen_meta`, `denizen_script_check`, `denizen_script`ᴬ, `denizen_run`ᴬ, `denizen_query`, `denizen_edit` (flags) |
-| `executableitems` | ExecutableItems, SCore | `ei_query`, `ei_item`, `ei_activator`, `ei_activator_commands`ᴬ, `ei_give`, `ei_remove`ᴰ, `ei_restore`ᴰ; the old `executableitems_*` names stay as deprecated aliases |
+| `citizens` | Citizens | `npc_query`, `npc_create`, `npc_edit`, `npc_shop`, `npc_commands`ᴬ, `npc_remove`ᴰ, `npc_restore`ᴰ; the old `citizens_*` names still work as deprecated aliases |
+| `denizen` | Denizen | `denizen_meta`, `denizen_script_check`, `denizen_script`ᴬ, `denizen_run`ᴬ, `denizen_query`, `denizen_edit` |
+| `executableitems` | ExecutableItems, SCore | `ei_query`, `ei_item`, `ei_activator`, `ei_activator_commands`ᴬ, `ei_give`, `ei_remove`ᴰ, `ei_restore`ᴰ; the old `executableitems_*` names still work as deprecated aliases |
 | `mypet` | MyPet | `mypet_query`, `mypet_command`, `mypet_edit`, `mypet_remove`ᴰ, `mypet_restore`ᴰ; tells the agent body which entities are pets |
 
-Known gaps, also reported in `mmcp_catalog`: the Vault 2 fork this targets has one currency and no
-transaction log; Jobs has no boost API; TAB API changes are not persistent; squaremap markers are
-in-memory.
+Some plugins have gaps a module can't work around, and `mmcp_catalog` reports them too. The Vault 2 fork the
+Vault module targets has one currency and no transaction log. Jobs has no boost API. Changes made through TAB's
+API don't persist, and squaremap markers live in memory only.
 
-**Citizens** builds NPC shops (items, Vault money or XP levels), speech, waypoints, skins and poses, and
-stores click commands only through the ADMIN `npc_commands`, which checks every line against MMCP's
-`commands:` policy and the caller's roles. Every change backs up `saves.yml` and `shops.yml` first;
-`npc_restore` brings one NPC back. It waits for Citizens to load its NPCs before it starts. Skills:
-`citizens-shopkeeper`, `citizens-guard`, `citizens-npc-design`, `citizens-troubleshooting`.
-
-**Denizen** checks scripts against the meta (commands, tags, events, mechanisms) generated at build time
-from the Denizen sources pinned in `modules/denizen/docs.lock` (MIT), and writes scripts only under
-`plugins/Denizen/scripts/mmcp/`. Its docs pack is that meta as 3,300 pages.
-
-**ExecutableItems** edits items through a validated model and builds activators from vetted SCore
-mini-commands (WRITE) or from command lines under MMCP's command policy (ADMIN).
-
-**MyPet** keeps `/agent` tasks to the asking player's own pets, lets players only rename through
-`mypet_edit`, and stops the agent body and MMCP's entity tools from hitting, changing or removing pets
-below ADMIN. `mypet_remove` keeps MyPet's full pet snapshot, so `mypet_restore` cannot duplicate items.
+Four modules do more than wrap an API. Citizens builds NPC shops and lets only the ADMIN `npc_commands` store click
+commands, checking each line against MMCP's command policy and the caller's roles; it backs up `saves.yml` and
+`shops.yml` before every change. Denizen checks scripts against a reference generated at build time from the
+Denizen sources pinned in `modules/denizen/docs.lock`, and writes scripts only under
+`plugins/Denizen/scripts/mmcp/`. ExecutableItems edits items through a validated model, so WRITE can build
+activators from vetted SCore mini-commands while console command lines stay ADMIN. MyPet keeps the agent body and
+MMCP's entity tools away from pets below ADMIN, and `mypet_restore` brings back a full pet snapshot without
+duplicating items.
 
 ## Build
 
-The modules compile against the plugins' own jars, which are not redistributable and stay out of git:
+The modules compile against the plugins' own jars. Those aren't redistributable, so they stay out of git:
 
 ```sh
-scripts/fetch-libs.sh <a server's plugins folder | host:path>   # once: plugin jars -> ./libs
+scripts/fetch-libs.sh <a server's plugins folder | host:path>   # once: copies the plugin jars to ./libs
 ./gradlew jar      # -> modules/<id>/build/libs/mmcp-<id>.jar
-./gradlew test     # 98 unit tests (citizens, denizen, executableitems, luckperms, mypet)
+./gradlew test     # unit tests (citizens, denizen, executableitems, luckperms, mypet)
 ```
 
-MMCP's Gradle plugins and `mmcp-api` come from a clone of [mmcp](https://github.com/angwdev/mmcp) beside this
-one (`../mmcp`, or `-PmmcpCoreDir=<path>`) when there is one, so API changes need no publishing. Otherwise
-they come from GitHub Packages, which wants a GitHub token with `read:packages` even for public packages:
-`gpr.user` and `gpr.key` in `~/.gradle/gradle.properties`. `mmcpVersion` in `gradle.properties` picks the
-release.
+With a clone of [mmcp](https://github.com/angwdev/mmcp) next to this one (`../mmcp`, or pass
+`-PmmcpCoreDir=<path>`), Gradle takes MMCP's Gradle plugins and `mmcp-api` from that clone, so API changes need no
+publishing. Without a clone they come from GitHub Packages, which wants a GitHub token with `read:packages` even
+for public packages: set `gpr.user` and `gpr.key` in `~/.gradle/gradle.properties`. `mmcpVersion` in
+`gradle.properties` picks the MMCP release.
 
 ## Layout
 
@@ -100,11 +95,11 @@ modules/<id>/
 ```
 
 The root `build.gradle.kts` generates each module's `plugin.yml` (`depend: [MMCP]`) and the small
-`MmcpModulePlugin` class that registers the `Addon` with MMCP. `settings.gradle.kts` includes every folder
-with a `module.properties`, so a new module is a new folder. How to write the `Addon` itself:
+`MmcpModulePlugin` class that registers the `Addon` with MMCP. `settings.gradle.kts` picks up every folder that
+has a `module.properties`, so a new module is just a new folder. How to write the `Addon` itself is covered in
 [docs/ADDONS.md](https://github.com/angwdev/mmcp/blob/main/docs/ADDONS.md) in the mmcp repository.
 
 ## License
 
-MIT, see `LICENSE`. The Denizen module bundles text from Denizen, Denizen-Core and the Denizen Beginner's
-Guide (MIT; licences in `modules/denizen/licenses/`). Other plugins' jars are never bundled.
+MIT, see `LICENSE`. The Denizen module bundles text from Denizen, Denizen-Core and the Denizen Beginner's Guide
+(MIT; the licences are in `modules/denizen/licenses/`). Other plugins' jars are never bundled.
