@@ -70,10 +70,13 @@ final class PetTools {
     private ToolResult doQuery(Args a, CallContext ctx) throws Exception {
         String action = a.has("action") ? a.action("action", List.of("pets", "skilltrees", "types", "backups")) : "pets";
         return switch (action) {
-            case "skilltrees" -> ToolResult.of(pets.s.sync(() -> skilltrees(a.has("type") ? petType(a.string("type")) : null,
-                    a.has("skilltree") ? a.string("skilltree") : null)));
+            case "skilltrees" -> {
+                int typeNames = pets.settings().summaryTypeNames();
+                yield ToolResult.of(pets.s.sync(() -> skilltrees(a.has("type") ? petType(a.string("type")) : null,
+                        a.has("skilltree") ? a.string("skilltree") : null, typeNames)));
+            }
             case "types" -> ToolResult.of(pets.s.sync(PetTools::types));
-            case "backups" -> ToolResult.of(backups(pets.s.backups()));
+            case "backups" -> ToolResult.of(backups(pets.s.backups(), pets.settings().backupsListed()));
             default -> ToolResult.of(petsOf(a.nonBlank("player")));
         };
     }
@@ -96,7 +99,7 @@ final class PetTools {
         List<Map<String, Object>> list = new ArrayList<>(live.active());
         String storedError = null;
         try {
-            for (StoredPet sp : Pets.stored(live.record())) {
+            for (StoredPet sp : pets.stored(live.record())) {
                 if (!live.ids().contains(sp.getUUID())) list.add(Pets.describeStored(sp));
             }
         } catch (ToolError e) {
@@ -114,9 +117,10 @@ final class PetTools {
 
     /**
      * Without a filter only a summary per tree (124 trees with their type lists and descriptions are ~70 KB); with
-     * {@code type} or {@code name} the full entries, without the type list when filtered by type.
+     * {@code type} or {@code name} the full entries, without the type list when filtered by type. A summary names the
+     * pet types of a tree that has at most {@code typeNames} of them, else counts them.
      */
-    private static Map<String, Object> skilltrees(PetType type, String name) {
+    private static Map<String, Object> skilltrees(PetType type, String name, int typeNames) {
         boolean detail = type != null || name != null;
         List<Map<String, Object>> out = new ArrayList<>();
         for (Skilltree t : MyPetApi.getSkilltreeManager().getOrderedSkilltrees()) {
@@ -132,7 +136,7 @@ final class PetTools {
             List<String> types = new ArrayList<>();
             for (PetType pt : PetType.all()) if (t.appliesTo(pt)) types.add(pt.name());
             if (!detail) {
-                m.put("pet_types", types.size() <= 6 ? types : types.size() + " types");
+                m.put("pet_types", types.size() <= typeNames ? types : types.size() + " types");
                 out.add(m);
                 continue;
             }
@@ -174,10 +178,10 @@ final class PetTools {
         return t;
     }
 
-    private static Map<String, Object> backups(Backups b) {
+    private static Map<String, Object> backups(Backups b, int max) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Backups.Backup x : b.list()) {
-            if (out.size() >= 50) break;
+            if (out.size() >= max) break;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", x.id());
             m.put("label", x.label());
@@ -206,7 +210,7 @@ final class PetTools {
                         .req("player", Schema.string("The pet's owner (online)"))
                         .prop("pet", petArg())
                         .prop("mode", Schema.enumOf("behavior: the mode", Checks.MODES))
-                        .prop("name", Schema.string("rename: the new name").maxLength(256)))
+                        .prop("name", Schema.string("rename: the new name (up to names.max-length characters with tags, default 256)")))
                 .effect(Effect.WRITE)
                 .handler(this::doCommand);
     }
@@ -218,7 +222,8 @@ final class PetTools {
         String ref = a.has("pet") ? a.string("pet") : null;
         if (action.equals("select")) return ToolResult.of(select(owner, ref));
         String mode = action.equals("behavior") ? a.nonBlank("mode") : null;
-        String name = action.equals("rename") ? Checks.petName(a.string("name"), MyPetGlobal.Name.MAX_LENGTH.get()) : null;
+        String name = action.equals("rename")
+                ? Checks.petName(a.string("name"), MyPetGlobal.Name.MAX_LENGTH.get(), pets.settings().maxNameLength()) : null;
         return ToolResult.of(pets.s.sync(() -> {
             Pet p = Pets.activePet(owner, ref);
             Map<String, Object> r = new LinkedHashMap<>();
@@ -295,7 +300,7 @@ final class PetTools {
         if (ref == null || ref.isBlank()) throw ToolError.invalid("select needs 'pet' (UUID or name of a stored pet)");
         MyPetPlayer rec = pets.s.sync(() -> Pets.record(owner));
         if (rec == null) throw ToolError.notFound(owner.getName() + " has no pets");
-        List<StoredPet> all = Pets.stored(rec);
+        List<StoredPet> all = pets.stored(rec);
         Map<String, String> names = new LinkedHashMap<>();
         for (StoredPet sp : all) names.put(sp.getUUID().toString(), Checks.visibleName(sp.getPetName()));
         String uuid = Checks.pick(ref, names, false, owner.getName());
@@ -337,14 +342,16 @@ final class PetTools {
                         What an operator can do to an online player's active pet. rename {name}; add_xp {xp}; set_level \
                         {level} (1 to MyPet's level cap); heal (full health); feed (full saturation); skilltree {skilltree} \
                         (one that applies to the pet's type; mypet_query skilltrees). pet = UUID or name (default the \
-                        selected pet). In an /agent task below ADMIN only rename, and only the asking player's own pets.""")
+                        selected pet). In an /agent task below ADMIN only the actions in agent-tasks.edit-actions of the \
+                        module's config.yml (default: rename), and only on the asking player's own pets. xp and level \
+                        are capped by edit.max-add-xp (default 1000000000) and edit.max-level (default 10000).""")
                 .schema(Schema.object()
                         .req("action", Schema.enumOf("Action", EDITS))
                         .req("player", Schema.string("The pet's owner (online)"))
                         .prop("pet", petArg())
-                        .prop("name", Schema.string("rename: the new name").maxLength(256))
-                        .prop("xp", Schema.number("add_xp: XP to add").range(0.01, 1e9))
-                        .prop("level", Schema.integer("set_level: the level").range(1, 10_000))
+                        .prop("name", Schema.string("rename: the new name (up to names.max-length characters with tags, default 256)"))
+                        .prop("xp", Schema.number("add_xp: XP to add (up to edit.max-add-xp, default 1000000000)").min(0.01))
+                        .prop("level", Schema.integer("set_level: the level (up to edit.max-level, default 10000)").min(1))
                         .prop("skilltree", Schema.string("skilltree: its name").maxLength(64)))
                 .effect(Effect.WRITE)
                 .handler(this::doEdit);
@@ -354,11 +361,13 @@ final class PetTools {
         String action = a.action("action", EDITS);
         Player owner = pets.owner(a.nonBlank("player"));
         Checks.requireOwner(ctx, owner.getUniqueId());
-        Checks.requireOperator(ctx, action);
+        Settings settings = pets.settings();
+        Checks.requireOperator(ctx, action, settings.agentEditActions());
         String ref = a.has("pet") ? a.string("pet") : null;
-        String name = action.equals("rename") ? Checks.petName(a.string("name"), MyPetGlobal.Name.MAX_LENGTH.get()) : null;
-        double xp = action.equals("add_xp") ? a.number("xp") : 0;
-        int level = action.equals("set_level") ? a.integer("level") : 0;
+        String name = action.equals("rename")
+                ? Checks.petName(a.string("name"), MyPetGlobal.Name.MAX_LENGTH.get(), settings.maxNameLength()) : null;
+        double xp = action.equals("add_xp") ? Checks.xp(a.number("xp"), settings.maxAddXp()) : 0;
+        int level = action.equals("set_level") ? Checks.level(a.integer("level"), settings.maxLevel()) : 0;
         String tree = action.equals("skilltree") ? a.nonBlank("skilltree") : null;
         return ToolResult.of(pets.s.sync(() -> {
             Pet p = Pets.activePet(owner, ref);

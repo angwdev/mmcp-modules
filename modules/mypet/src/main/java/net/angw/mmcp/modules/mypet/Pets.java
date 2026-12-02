@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -31,13 +32,34 @@ import org.bukkit.entity.Player;
  * MyPet's database and must run off the server thread.
  */
 final class Pets {
-    /** MyPet's database runs on its own single thread and queues behind its periodic flush: wait, but not forever. */
-    static final long STORE_TIMEOUT_MS = 5_000;
-
     final AddonServices s;
 
     Pets(AddonServices s) {
         this.s = s;
+    }
+
+    /** The settings in the module's config.yml, read now (so {@code /mmcp reload} applies them). */
+    Settings settings() {
+        return Settings.read(s.config());
+    }
+
+    /**
+     * MyPet's database runs on its own single thread and queues behind its periodic flush: wait, but not forever
+     * ({@code database.timeout-seconds}). Off the server thread.
+     */
+    <T> T await(CompletableFuture<T> f, String what) {
+        int seconds = settings().timeoutSeconds();
+        try {
+            return f.get(seconds, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "MyPet's database did not " + what + " within " + seconds
+                    + " s; it may still happen", "Check with mypet_query before retrying.");
+        } catch (ExecutionException e) {
+            throw new ToolError(ErrorCode.INTERNAL, "MyPet could not " + what + ": " + e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "Interrupted while waiting for MyPet to " + what);
+        }
     }
 
     /** An online, real player (agent bodies and other NPCs are refused: MyPet must never register them). Any thread. */
@@ -77,15 +99,16 @@ final class Pets {
 
     /**
      * Every pet MyPet stores for {@code record} (active ones too, with their last saved values). Off the server thread:
-     * waits up to {@link #STORE_TIMEOUT_MS}.
+     * waits up to {@code database.timeout-seconds}.
      */
-    static List<StoredPet> stored(MyPetPlayer record) {
+    List<StoredPet> stored(MyPetPlayer record) {
         if (record == null) return List.of();
+        int seconds = settings().timeoutSeconds();
         try {
-            List<StoredPet> l = MyPetApi.getPetManager().getStoredPets(record).get(STORE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            List<StoredPet> l = MyPetApi.getPetManager().getStoredPets(record).get(seconds, TimeUnit.SECONDS);
             return l == null ? List.of() : l;
         } catch (TimeoutException e) {
-            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "MyPet's database did not answer within " + STORE_TIMEOUT_MS / 1000 + " s",
+            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "MyPet's database did not answer within " + seconds + " s",
                     "It may be saving; try again in a moment.");
         } catch (ExecutionException e) {
             throw new ToolError(ErrorCode.INTERNAL, "MyPet could not read its pets: " + e.getCause());

@@ -10,37 +10,53 @@ import java.util.Map;
 final class Catalog {
     private Catalog() {}
 
-    static final Map<String, String> ITEM_FIELDS = ordered(
-            "name", "Display name. & colour codes or MiniMessage colours; no click/insert tags, and no '+++' or '<+'.",
-            "lore", "Lore lines (up to 32). Same rules as name. Placeholders such as %player_name% are filled when the item is built.",
-            "material", "Item material, e.g. DIAMOND_SWORD.",
-            "glow", "Enchantment glint without enchantments.",
-            "unbreakable", "The item never loses durability.",
-            "disable_stack", "Each copy stays its own stack.",
-            "keep_on_death", "The owner keeps the item when they die.",
-            "usage", "Uses before the item is used up: -1 unlimited, or 1 and up. Activators spend uses (uses_per_activation).",
-            "custom_model_data", "Custom model data number for resource packs.",
-            "item_model", "Item model id for resource packs, e.g. minecraft:diamond_sword.",
-            "durability", "Custom maximum durability.",
-            "enchantments", "Object of enchantment -> level (1-255), e.g. {\"sharpness\": 3}. Replaces all enchantments.",
-            "attributes", "List of {attribute, amount, operation?=ADD_NUMBER, slot?=HAND}; replaces all attributes. Attribute names as "
-                    + "ExecutableItems takes them (e.g. GENERIC_ATTACK_DAMAGE); new items keep their material's vanilla attributes.",
-            "hide", "Tooltip parts to hide: enchantments, attributes, unbreakable, potion_effects, usage, dye, armor_trim, destroys, placed_on.");
+    /** The ei_item fields, with the limits {@code lim} (config.yml's items.*) sets. */
+    static Map<String, String> itemFields(ItemModel.Limits lim) {
+        return ordered(
+                "name", "Display name (up to " + lim.maxNameLength() + " characters). & colour codes or MiniMessage colours; no click/insert "
+                        + "tags, and no '+++' or '<+'.",
+                "lore", "Lore lines (up to " + lim.maxLoreLines() + ", each up to " + lim.maxLoreLineLength() + " characters). Same rules "
+                        + "as name. Placeholders such as %player_name% are filled when the item is built.",
+                "material", "Item material, e.g. DIAMOND_SWORD.",
+                "glow", "Enchantment glint without enchantments.",
+                "unbreakable", "The item never loses durability.",
+                "disable_stack", "Each copy stays its own stack.",
+                "keep_on_death", "The owner keeps the item when they die.",
+                "usage", "Uses before the item is used up: -1 unlimited, or 1 to " + lim.maxUsage() + ". Activators spend uses "
+                        + "(uses_per_activation).",
+                "custom_model_data", "Custom model data number for resource packs.",
+                "item_model", "Item model id for resource packs, e.g. minecraft:diamond_sword.",
+                "durability", "Custom maximum durability (1 to " + lim.maxDurability() + ").",
+                "enchantments", "Object of enchantment -> level (1-" + lim.maxEnchantLevel() + "), e.g. {\"sharpness\": 3}; up to "
+                        + lim.maxEnchantments() + " entries. Replaces all enchantments.",
+                "attributes", "List of {attribute, amount, operation?=ADD_NUMBER, slot?=HAND} (up to " + lim.maxAttributes() + "; amount "
+                        + "within +-" + fmt(lim.maxAttributeAmount()) + "); replaces all attributes. Attribute names as "
+                        + "ExecutableItems takes them (e.g. GENERIC_ATTACK_DAMAGE); new items keep their material's vanilla attributes.",
+                "hide", "Tooltip parts to hide: enchantments, attributes, unbreakable, potion_effects, usage, dye, armor_trim, destroys, placed_on.");
+    }
 
-    static final Map<String, String> ACTIVATOR_FIELDS = ordered(
-            "trigger", "What starts the activator (schema section=triggers), e.g. PLAYER_RIGHT_CLICK.",
-            "player_commands", "Lines run for the player who triggered it.",
-            "target_commands", "Lines run on the player who was hit or clicked (triggers with a target player).",
-            "entity_commands", "Lines run on the entity that was hit or clicked (triggers with a target entity).",
-            "block_commands", "Lines run on the block (triggers with a block, e.g. PLAYER_BLOCK_BREAK).",
-            "target_item_commands", "Lines run on another item (triggers with a target item).",
-            "cooldown_seconds", "Seconds before the same player can trigger it again (0-86400).",
-            "cooldown_message", "Message while cooling down; %time_S% etc. are filled in. Empty hides it.",
-            "uses_per_activation", "Uses spent each time (0-64); the item disappears when its usage runs out.",
-            "cancel_event", "Cancel the event that triggered it (e.g. no block break, no hit damage).",
-            "slots", "Where the item must be: main_hand, off_hand, head, chest, legs, feet, or slot numbers 0-40. Default main_hand.",
-            "loop_ticks", "LOOP trigger only: run every N ticks (at least 10).",
-            "name", "The activator's label in ExecutableItems' editor.");
+    /** The ei_activator fields, with the limits {@code lim} (config.yml's activators.*) sets. */
+    static Map<String, String> activatorFields(ActivatorModel.Limits lim) {
+        return ordered(
+                "trigger", "What starts the activator (schema section=triggers), e.g. PLAYER_RIGHT_CLICK.",
+                "player_commands", "Lines run for the player who triggered it.",
+                "target_commands", "Lines run on the player who was hit or clicked (triggers with a target player).",
+                "entity_commands", "Lines run on the entity that was hit or clicked (triggers with a target entity).",
+                "block_commands", "Lines run on the block (triggers with a block, e.g. PLAYER_BLOCK_BREAK).",
+                "target_item_commands", "Lines run on another item (triggers with a target item).",
+                "cooldown_seconds", "Seconds before the same player can trigger it again (0-" + lim.maxCooldownSeconds() + ").",
+                "cooldown_message", "Message while cooling down; %time_S% etc. are filled in. Empty hides it.",
+                "uses_per_activation", "Uses spent each time (0-" + lim.maxUsesPerActivation() + "); the item disappears when its usage runs out.",
+                "cancel_event", "Cancel the event that triggered it (e.g. no block break, no hit damage).",
+                "slots", "Where the item must be: main_hand, off_hand, head, chest, legs, feet, or slot numbers 0-40. Default main_hand.",
+                "loop_ticks", "LOOP trigger only: run every N ticks (" + lim.minLoopTicks() + "-" + Math.max(lim.minLoopTicks(), lim.maxLoopTicks())
+                        + ").",
+                "name", "The activator's label in ExecutableItems' editor (up to " + lim.maxNameLength() + " characters).");
+    }
+
+    private static String fmt(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
 
     /** Short descriptions of common triggers; the full list comes from the server. */
     static final Map<String, String> TRIGGERS = ordered(

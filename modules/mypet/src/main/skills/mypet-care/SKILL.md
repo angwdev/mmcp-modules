@@ -20,7 +20,8 @@ arguments:
    - `select {pet}` swaps in a stored pet.
    - `rename {name}`: colours like `<gold>` are fine; no other tags.
 4. Healing, feeding, XP and skilltrees are `mypet_edit`, an operator tool. In an `/agent` task the
-   player cannot use those on their own pet: say so instead of trying. A dead pet respawns on its own
+   player cannot use those on their own pet unless the server allows them (`agent-tasks.edit-actions`
+   in the module's config.yml; by default only rename): if the tool refuses, say so instead of retrying. A dead pet respawns on its own
    (`respawn_seconds`).
 
 In an `/agent` task you may only act on the asking player's own pets; other players' pets are refused.

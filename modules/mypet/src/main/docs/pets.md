@@ -35,8 +35,9 @@ Background: <https://wiki.mypet-plugin.com> (MyPet's own pages on pets, commands
 
 ## mypet_edit (operator actions)
 
-`rename`, `add_xp {xp}`, `set_level {level}` (up to MyPet's level cap), `heal`, `feed`,
-`skilltree {skilltree}` (only a tree that applies to the pet's type). These are what MyPet's
+`rename`, `add_xp {xp}` (up to 1000000000 by default), `set_level {level}` (up to MyPet's level cap
+and 10000 by default), `heal`, `feed`, `skilltree {skilltree}` (only a tree that applies to the pet's
+type). These are what MyPet's
 `/petadmin` commands do; MyPet's own events still fire, so other plugins can refuse a change.
 
 `pet` takes a UUID or a name; names match ignoring case and colours. Without it the selected pet is

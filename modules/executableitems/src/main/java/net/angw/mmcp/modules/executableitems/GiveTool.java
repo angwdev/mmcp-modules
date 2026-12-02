@@ -16,8 +16,6 @@ import org.bukkit.inventory.ItemStack;
 
 /** {@code ei_give} (WRITE): an ExecutableItem into an online player's or an agent body's inventory; leftovers are reported, never dropped. */
 final class GiveTool {
-    static final int MAX_AMOUNT = 256;
-
     private final Ei ei;
 
     GiveTool(Ei ei) {
@@ -28,11 +26,11 @@ final class GiveTool {
         return ToolDef.builder("ei_give")
                 .title("ExecutableItems: give an item")
                 .description("Gives an ExecutableItem to an online player or an MMCP agent body {id, to, amount?=1}. What does not "
-                        + "fit is reported, not dropped.")
+                        + "fit is reported, not dropped. amount is at most give.max-amount in the module's config.yml (default 256).")
                 .schema(Schema.object()
                         .req("id", Schema.string("Item id (ei_query list)"))
                         .req("to", Schema.string("Online player name or UUID, or an agent body's name"))
-                        .prop("amount", Schema.integer(null).range(1, MAX_AMOUNT)))
+                        .prop("amount", Schema.integer(null).min(1)))
                 .effect(Effect.WRITE)
                 .handler((a, ctx) -> ToolResult.of(give(a, "to")));
     }
@@ -40,7 +38,8 @@ final class GiveTool {
     Map<String, Object> give(Args a, String toArg) throws Exception {
         String id = Checks.existingId(a.nonBlank("id"));
         String to = a.nonBlank(toArg);
-        int amount = a.intIn("amount", 1, 1, MAX_AMOUNT);
+        Settings settings = ei.settings();
+        int amount = a.intIn("amount", 1, 1, settings.giveMaxAmount());
         return ei.s.sync(() -> {
             ExecutableItem item = Ei.item(id);
             Player p;
@@ -49,7 +48,7 @@ final class GiveTool {
                 p = ei.s.onlinePlayer(to);
             } catch (ToolError notOnline) {
                 if (notOnline.code() != ErrorCode.NOT_FOUND) throw notOnline;
-                p = Bodies.find(to);
+                p = Bodies.find(to, settings.agentRegistry());
                 if (p == null) throw ToolError.notFound("No online player or agent body named '" + to + "'");
                 body = true;
             }

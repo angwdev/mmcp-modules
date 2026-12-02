@@ -10,11 +10,16 @@ An activator is stored under `activators.<id>` in the item file. `ei_activator` 
 - **cooldown_seconds** and **cooldown_message**; **uses_per_activation**; **cancel_event** (for example a pickaxe that
   should not break the block it clicks); **slots** (where the item must be: `main_hand` by default, `off_hand`,
   armour slots, or slot numbers 0-40, as text or as numbers: `["main_hand", "5"]`); **loop_ticks** for a LOOP
-  trigger (at least 10 ticks).
+  trigger (10 to 72000 ticks by default: `activators.min-loop-ticks` and `activators.max-loop-ticks`).
 
-Lines run top to bottom. `DELAY <seconds>` and `DELAYTICK <ticks>` wait before the following lines.
-`LOOP START: <n>` ... `LOOP END` repeats a block (n up to 100), `RANDOM RUN: <n>` ... `RANDOM END` runs n random
-lines of a block. Blocks may not nest.
+Lines run top to bottom. `DELAY <seconds>` and `DELAYTICK <ticks>` wait before the following lines (up to 72000 ticks,
+one hour, by default: `mini-commands.max-delay-ticks`). `LOOP START: <n>` ... `LOOP END` repeats a block (n up to 100
+by default: `mini-commands.max-loop`), `RANDOM RUN: <n>` ... `RANDOM END` runs n random lines of a block. Blocks may
+not nest. A list holds up to 64 lines of up to 512 characters by default (`mini-commands.max-lines` and
+`mini-commands.max-line-length`), and an item up to 16 activators (`activators.max-per-item`).
+
+The limits named here are in the module's config.yml (`plugins/MMCP-ExecutableItems/config.yml`) and apply on
+`/mmcp reload`; a cooldown is up to 86400 seconds and `uses_per_activation` up to 64 by default.
 
 ## Read-only activators
 

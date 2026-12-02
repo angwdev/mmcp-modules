@@ -26,10 +26,15 @@ final class ItemModel {
         static final Names ANY = new Names(s -> true, s -> true, s -> true);
     }
 
-    static final int MAX_NAME = 256;
-    static final int MAX_LORE_LINES = 32;
-    static final int MAX_ENCHANT_LEVEL = 255;
-    static final double MAX_ATTRIBUTE = 1024;
+    /**
+     * The item limits config.yml sets: name and lore-line length, lore lines, enchantments and their level, attributes
+     * and their amount (either sign), usage and custom durability.
+     */
+    record Limits(int maxNameLength, int maxLoreLines, int maxLoreLineLength, int maxEnchantments, int maxEnchantLevel,
+                  int maxAttributes, double maxAttributeAmount, int maxUsage, int maxDurability) {
+        /** The built-in limits (the bundled config.yml's values). */
+        static final Limits DEFAULTS = new Limits(256, 32, 256, 32, 255, 16, 1024, 1_000_000, 1_000_000);
+    }
 
     /** Argument name → YAML key for the simple fields. */
     static final Map<String, String> BOOLEANS = ordered(
@@ -131,10 +136,10 @@ final class ItemModel {
      * Applies the item fields present in {@code a} to {@code yaml} (in place) and returns what changed. Everything is
      * checked before the first change, so a refusal leaves the tree as it was.
      */
-    static List<String> apply(Map<String, Object> yaml, Args a, Names names) {
+    static List<String> apply(Map<String, Object> yaml, Args a, Names names, Limits lim) {
         Map<String, Object> set = new LinkedHashMap<>();
-        if (a.has("name")) set.put("name", Checks.itemName("name", a.string("name"), MAX_NAME));
-        if (a.has("lore")) set.put("lore", Checks.shownLines("lore", a.stringList("lore"), MAX_LORE_LINES, MAX_NAME));
+        if (a.has("name")) set.put("name", Checks.itemName("name", a.string("name"), lim.maxNameLength()));
+        if (a.has("lore")) set.put("lore", Checks.shownLines("lore", a.stringList("lore"), lim.maxLoreLines(), lim.maxLoreLineLength()));
         if (a.has("material")) {
             String m = Checks.upperWord("material", a.raw().get("material"), 64).toUpperCase(Locale.ROOT).replaceFirst("^MINECRAFT:", "");
             if (!names.material().test(m)) throw ToolError.invalid("'" + m + "' is not an item material on this server");
@@ -144,7 +149,7 @@ final class ItemModel {
             if (a.has(b.getKey())) set.put(b.getValue(), Checks.bool(b.getKey(), a.raw().get(b.getKey())));
         }
         if (a.has("usage")) {
-            int u = Checks.intIn("usage", a.raw().get("usage"), -1, 1_000_000);
+            int u = Checks.intIn("usage", a.raw().get("usage"), -1, lim.maxUsage());
             if (u == 0) throw ToolError.invalid("'usage' is -1 (unlimited) or the number of uses (1 or more)");
             set.put("usage", u);
         }
@@ -156,9 +161,9 @@ final class ItemModel {
             }
             set.put("itemModel", s);
         }
-        if (a.has("durability")) set.put("durability", Checks.intIn("durability", a.raw().get("durability"), 1, 1_000_000));
-        if (a.has("enchantments")) set.put("enchantments", enchantments(a.object("enchantments"), names));
-        if (a.has("attributes")) set.put("attributes", attributes(a.objectList("attributes"), names));
+        if (a.has("durability")) set.put("durability", Checks.intIn("durability", a.raw().get("durability"), 1, lim.maxDurability()));
+        if (a.has("enchantments")) set.put("enchantments", enchantments(a.object("enchantments"), names, lim));
+        if (a.has("attributes")) set.put("attributes", attributes(a.objectList("attributes"), names, lim));
         Map<String, Object> hiders = null;
         if (a.has("hide")) {
             Set<String> hide = new LinkedHashSet<>();
@@ -184,14 +189,14 @@ final class ItemModel {
         return changed;
     }
 
-    private static Map<String, Object> enchantments(Args e, Names names) {
-        if (e.raw().size() > 32) throw ToolError.invalid("'enchantments' has more than 32 entries");
+    private static Map<String, Object> enchantments(Args e, Names names, Limits lim) {
+        if (e.raw().size() > lim.maxEnchantments()) throw ToolError.invalid("'enchantments' has more than " + lim.maxEnchantments() + " entries");
         Map<String, Object> out = new LinkedHashMap<>();
         int i = 0;
         for (Map.Entry<String, Object> en : e.raw().entrySet()) {
             String name = Checks.upperWord("enchantments key", en.getKey(), 64).toLowerCase(Locale.ROOT).replaceFirst("^minecraft:", "");
             if (!names.enchantment().test(name)) throw ToolError.invalid("'" + name + "' is not an enchantment on this server");
-            int level = Checks.intIn("enchantments." + name, en.getValue(), 1, MAX_ENCHANT_LEVEL);
+            int level = Checks.intIn("enchantments." + name, en.getValue(), 1, lim.maxEnchantLevel());
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("enchantment", name);
             one.put("level", level);
@@ -200,15 +205,15 @@ final class ItemModel {
         return out;
     }
 
-    private static Map<String, Object> attributes(List<Args> list, Names names) {
-        if (list.size() > 16) throw ToolError.invalid("'attributes' has more than 16 entries");
+    private static Map<String, Object> attributes(List<Args> list, Names names, Limits lim) {
+        if (list.size() > lim.maxAttributes()) throw ToolError.invalid("'attributes' has more than " + lim.maxAttributes() + " entries");
         Map<String, Object> out = new LinkedHashMap<>();
         for (int i = 0; i < list.size(); i++) {
             Args at = list.get(i);
             String where = "attributes[" + i + "]";
             String attr = Checks.upperWord(where + ".attribute", at.raw().get("attribute"), 64).toUpperCase(Locale.ROOT);
             if (!names.attribute().test(attr)) throw ToolError.invalid(where + ": '" + attr + "' is not an attribute on this server");
-            double amount = Checks.numberIn(where + ".amount", at.raw().get("amount"), -MAX_ATTRIBUTE, MAX_ATTRIBUTE);
+            double amount = Checks.numberIn(where + ".amount", at.raw().get("amount"), -lim.maxAttributeAmount(), lim.maxAttributeAmount());
             String op = at.optString("operation", "ADD_NUMBER").toUpperCase(Locale.ROOT);
             if (!OPERATIONS.contains(op)) throw ToolError.invalid(where + ".operation must be one of " + OPERATIONS);
             String slot = at.optString("slot", "HAND").toUpperCase(Locale.ROOT);

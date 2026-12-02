@@ -56,7 +56,6 @@ import org.bukkit.plugin.Plugin;
  * MMCP keeps its own recent sessions so it can undo only its own edits.
  */
 public final class WorldEditModule implements Addon {
-    private static final int HISTORY = 10;
     private static final List<String> APPLY = List.of("set", "replace", "paste", "undo");
     // Fully qualified: Pattern here is WorldEdit's block pattern.
     private static final java.util.regex.Pattern SCHEMATIC_NAME =
@@ -113,7 +112,8 @@ public final class WorldEditModule implements Addon {
     }
 
     private int maxBlocks() {
-        return s.blockFillMax() * 8;
+        long max = (long) s.blockFillMax() * s.config().getInt("limits.max-blocks-multiplier", 8, 1, 64);
+        return (int) Math.min(max, Integer.MAX_VALUE);
     }
 
     private Path schematicsDir() {
@@ -137,7 +137,8 @@ public final class WorldEditModule implements Addon {
 
     /** FAWE: worker thread; stock WE: main thread. */
     private <T> T run(Callable<T> c) throws Exception {
-        return fawe ? s.async(c, 120_000) : s.sync(c, 60_000);
+        return fawe ? s.async(c, s.config().getLong("timeouts.fawe-ms", 120_000, 1_000, 600_000))
+                : s.sync(c, s.config().getLong("timeouts.worldedit-ms", 60_000, 1_000, 600_000));
     }
 
     private ParserContext context(com.sk89q.worldedit.world.World w) {
@@ -151,7 +152,12 @@ public final class WorldEditModule implements Addon {
 
     private Pattern pattern(String in, com.sk89q.worldedit.world.World w) {
         String l = in.toLowerCase(Locale.ROOT);
-        if (l.contains("command_block")) throw new ToolError(ErrorCode.TIER_DENIED, "Command blocks need ADMIN.");
+        for (String word : s.config().getStringList("guard.blocked-pattern-words", List.of("command_block"))) {
+            if (l.contains(word.toLowerCase(Locale.ROOT))) {
+                throw new ToolError(ErrorCode.TIER_DENIED, word.equalsIgnoreCase("command_block")
+                        ? "Command blocks need ADMIN." : "Patterns with '" + word + "' need ADMIN on this server.");
+            }
+        }
         try {
             return WorldEdit.getInstance().getPatternFactory().parseFromInput(in, context(w));
         } catch (Exception e) {
@@ -208,7 +214,7 @@ public final class WorldEditModule implements Addon {
                                 - replace {min, max, mask, pattern}: only blocks matching mask, e.g. mask "dirt,gravel"
                                 - paste {name, at, ignore_air?=true}: paste a schematic with its origin at 'at'
                                 - undo {edit_id?}: undo one of MMCP's own recent edits (default: the latest)
-                                Limited to a fixed number of changed blocks; logged by CoreProtect if it logs WorldEdit.""")
+                                Limited to a set number of changed blocks (worldedit_query action=info shows it); logged by CoreProtect if it logs WorldEdit.""")
                         .schema(s.withConfirm(Schema.object()
                                 .req("action", Schema.enumOf("Action", APPLY))
                                 .prop("min", pos).prop("max", pos).prop("at", pos)
@@ -421,7 +427,8 @@ public final class WorldEditModule implements Addon {
     private void remember(Edit edit) {
         synchronized (history) {
             history.addLast(edit);
-            while (history.size() > HISTORY) history.removeFirst();
+            int size = s.config().getInt("history.size", 10, 1, 100);
+            while (history.size() > size) history.removeFirst();
         }
     }
 }

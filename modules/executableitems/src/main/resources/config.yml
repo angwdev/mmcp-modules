@@ -1,0 +1,119 @@
+# MMCP-ExecutableItems configuration (plugins/MMCP-ExecutableItems/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default; a number outside
+# its range is clamped to the range.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# ei_item: what an item may hold.
+items:
+  # Folder under ExecutableItems' items/ that ei_item create and clone write new items to. Letters, digits,
+  # '_' or '-', 1 to 32 characters; any other value means mmcp. Items already created stay where they are.
+  folder: mmcp
+  # Longest display name, in characters (16 to 4096).
+  max-name-length: 256
+  # Most lore lines per item (1 to 256).
+  max-lore-lines: 32
+  # Longest lore line, in characters (16 to 4096).
+  max-lore-line-length: 256
+  # Most enchantments per item (1 to 128).
+  max-enchantments: 32
+  # Highest enchantment level (1 to 255).
+  max-enchantment-level: 255
+  # Most attribute modifiers per item (1 to 128).
+  max-attributes: 16
+  # Largest attribute amount, positive or negative (1 to 1000000).
+  max-attribute-amount: 1024
+  # Most uses an item may have (usage). -1, unlimited, is always accepted (1 to 2147483647).
+  max-usage: 1000000
+  # Largest custom maximum durability (1 to 2147483647).
+  max-durability: 1000000
+
+# ei_activator: what an activator may hold.
+activators:
+  # Most activators per item (1 to 256).
+  max-per-item: 16
+  # Longest activator label, in characters (16 to 1024).
+  max-name-length: 128
+  # Longest cooldown, in seconds (1 to 31536000).
+  max-cooldown-seconds: 86400
+  # Longest cooldown message, in characters (16 to 4096).
+  max-cooldown-message-length: 256
+  # Cooldown message a new activator gets when the call gives none. %time_H%, %time_M% and %time_S% are
+  # filled in by ExecutableItems. Empty ("") = no message.
+  default-cooldown-message: "&cYou are in cooldown ! &7(&e%time_H%&6H &e%time_M%&6M &e%time_S%&6S&7)"
+  # Label a new activator gets when the call gives none. Empty = &eActivator.
+  default-name: "&eActivator"
+  # Most uses one activation may spend (uses_per_activation; 1 to 1000000).
+  max-uses-per-activation: 64
+  # Shortest interval of a LOOP activator, in ticks (20 ticks = 1 second; 1 to 72000). Editing a LOOP
+  # activator that runs more often needs a new loop_ticks in the same call.
+  min-loop-ticks: 10
+  # Longest interval of a LOOP activator, in ticks (1 to 1728000). A value below min-loop-ticks counts as
+  # min-loop-ticks.
+  max-loop-ticks: 72000
+
+# Command lines in activators. The size limits apply to lines stored by ei_activator (WRITE) and
+# ei_activator_commands (ADMIN); the delay and loop limits apply at WRITE.
+mini-commands:
+  # Most lines in one command list (1 to 1024).
+  max-lines: 64
+  # Longest line, in characters (16 to 8192).
+  max-line-length: 512
+  # Longest line MMCP reads at all, in characters. A longer line in an item file is shown as bad syntax and
+  # makes its activator read-only (512 to 65536).
+  max-classify-length: 8192
+  # Longest DELAY or DELAYTICK, in ticks (20 ticks = 1 second; 1 to 999999).
+  max-delay-ticks: 72000
+  # Largest LOOP START count (1 to 9999).
+  max-loop: 100
+
+# The SCore mini-commands ei_activator (WRITE) may store. Everything else needs ei_activator_commands (ADMIN).
+# ei_query action=schema section=mini_commands shows each one's tier.
+write-allowlist:
+  # The caution group: teleports, spawning entities, lightning and explosions, adding enchantments and
+  # attributes, area mining and farming, and a few perks (gravity, invulnerability, damage boost, riding).
+  # true = allowed at WRITE; false = ADMIN only.
+  caution-group: true
+  # Extra mini-command names to allow at WRITE, e.g. [XP_BOOST]; one of its names is enough. Mini-commands
+  # that run nested lines (SUDO, AROUND, IF...) or hand a command to the server (CHAT, SET_BLOCK...) stay
+  # refused.
+  add: []
+  # Mini-command names to take off the WRITE allowlist, e.g. [EXPLODE, STRIKELIGHTNING]. Give every alias
+  # you want gone; ei_query schema section=mini_commands lists them.
+  remove: []
+
+# Upper bound of every amount in the mini-commands that hurt or heal, at WRITE (2 points = 1 heart).
+# A line with a larger amount, or a placeholder as the amount, needs ei_activator_commands (ADMIN).
+write-caps:
+  # DAMAGE and DAMAGE_NO_KNOCKBACK, in health points (0 to 1024).
+  damage: 40
+  # HEAL and REGAIN_HEALTH, in health points (0 to 1024).
+  heal: 40
+  # REGAIN_FOOD and REGAIN_SATURATION, in food points (0 to 1024).
+  food: 20
+  # BURN, in seconds (0 to 3600).
+  burn-seconds: 30
+
+# ei_give.
+give:
+  # Most items one call gives (1 to 2304, a full inventory of 64-stacks).
+  max-amount: 256
+  # Citizens registry MMCP keeps its agent bodies in; ei_give looks bodies up there. Change it only if
+  # MMCP's own registry name changes. Letters, digits, '_', '.' or '-'.
+  agent-registry: mmcp-agents
+
+# ei_query.
+query:
+  # Largest limit a call may ask for (1 to 5000).
+  max-limit: 500
+  # Entries action=list returns when no limit is given (1 to max-limit).
+  list-default: 100
+  # Entries action=schema returns when no limit is given (1 to max-limit).
+  schema-default: 60
+
+# ei_restore.
+restore:
+  # Backups listed when ei_restore is called without arguments (1 to 500).
+  backups-listed: 30

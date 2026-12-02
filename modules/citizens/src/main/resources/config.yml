@@ -1,0 +1,105 @@
+# MMCP-Citizens configuration (plugins/MMCP-Citizens/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default. A number
+# outside its range is moved to the nearest end of the range.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# npc_query (READ).
+query:
+  # NPCs listed when a call gives no limit. 1-10000; never more than max-limit.
+  default-limit: 100
+  # Most NPCs one list call may ask for. 1-10000.
+  max-limit: 500
+  # Radius of a `near` search when the call gives none, in blocks. 1-4096; never more than max-radius.
+  default-radius: 32
+  # Largest radius of a `near` search, in blocks. 1-4096.
+  max-radius: 512
+  # Most backups listed by action=backups, newest first. 1-10000.
+  backups-listed: 50
+
+# Text players see: NPC names, hologram lines and speech lines (npc_create, npc_edit).
+text:
+  # Longest NPC name, in characters. 1-256.
+  max-name-length: 64
+  # Most hologram or speech lines one NPC may get in one call. 1-256.
+  max-lines: 16
+  # Longest hologram or speech line, in characters. 1-4096.
+  max-line-length: 256
+  # Largest talk-close range for speech, in blocks. 1-256.
+  max-talk-range: 32
+
+# npc_edit action=waypoints.
+waypoints:
+  # Most points in a linear route. 1-1024.
+  max-points: 64
+  # Longest step between two points (and from the NPC to the first point), in blocks. 1-1024.
+  max-leg: 128
+  # Wander mode: sideways range when the call gives none, in blocks. 1-1024; never more than the max.
+  wander-default-x-range: 10
+  # Wander mode: largest sideways range, in blocks. 1-1024.
+  wander-max-x-range: 64
+  # Wander mode: up-and-down range when the call gives none, in blocks. 1-256; never more than the max.
+  wander-default-y-range: 2
+  # Wander mode: largest up-and-down range, in blocks. 1-256.
+  wander-max-y-range: 16
+
+# What npc_create's `template` sets up. look-close: the NPC turns to face nearby players.
+# protected: players and mobs cannot hurt it. Lines are used when the call gives no `text`; they are
+# shown as written (MiniMessage tags work and are not checked). [] = say nothing.
+templates:
+  shopkeeper:
+    look-close: true
+    protected: true
+  # The guard's protection is left to Citizens and Sentinel.
+  guard:
+    look-close: true
+  greeter:
+    look-close: true
+    protected: true
+    # Said to players who come close.
+    lines:
+      - Welcome!
+  quest-giver:
+    look-close: true
+    protected: true
+    # Said when a player clicks the NPC.
+    lines:
+      - I have a task for you.
+    # Hologram line above the name. "" = none.
+    marker: "<yellow><bold>!"
+
+# npc_shop.
+shops:
+  # Pages one shop may have. 1-1000.
+  max-pages: 10
+  # Most entries in one cost or result list. 1-64.
+  max-price-entries: 8
+  # Most items in one item entry of a cost or result (576 = nine stacks of 64). 1-100000.
+  max-item-amount: 576
+  # Largest money amount in one entry (Vault). 0.01-1000000000000000.
+  max-money: 1000000000
+  # Largest XP level count in one entry. 1-1000000.
+  max-levels: 10000
+  # Largest limit_per_player or limit_total. 1-2147483647.
+  max-purchase-limit: 100000
+  # Longest shop title, in characters. 1-256.
+  max-title-length: 64
+  # Longest display name of a shop item, in characters. 1-256.
+  max-item-name-length: 64
+  # Most lore lines on a shop item. 1-64.
+  max-lore-lines: 8
+  # Longest lore line, in characters. 1-1024.
+  max-lore-line-length: 128
+
+# npc_commands (ADMIN): commands an NPC runs when clicked.
+click-commands:
+  # Longest command line, in characters. 16-32000.
+  max-command-length: 512
+  # Longest per-player cooldown, in seconds (31536000 = one year). 1-2147483647.
+  max-cooldown-seconds: 31536000
+  # Longest delay before the command runs, in ticks (72000 = one hour). 1-1728000.
+  max-delay-ticks: 72000
+  # Largest Vault money cost per click. 0.01-1000000000000000.
+  max-cost: 1000000000

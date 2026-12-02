@@ -45,17 +45,18 @@ final class ClickCommands {
                         policy now, and op/server lines need their command on commands.allowlist. Citizens replaces <p> with \
                         the clicker's name and <id> with the NPC's id; placeholders that become free text (<npc>, <owner>, \
                         <world>, %...%) are refused. The first call returns a preview and confirm_token; call again with the same \
-                        arguments and the token to apply. Backed up first (npc_restore).""")
+                        arguments and the token to apply. Backed up first (npc_restore). The longest line, cooldown, delay and \
+                        cost are set in the module's config.yml.""")
                 .schema(npcs.s.withConfirm(Schema.object()
                         .req("action", Schema.enumOf("Action", ACTIONS))
                         .req("id", Schema.integer("NPC id"))
-                        .prop("command", Schema.string("Command line without the leading slash, e.g. 'warp shop' or 'give <p> bread 1'").maxLength(512))
+                        .prop("command", Schema.string("Command line without the leading slash, e.g. 'warp shop' or 'give <p> bread 1' (at most 512 characters by default)"))
                         .prop("hand", Schema.enumOf("Which click runs it (default right)", HANDS))
                         .prop("as", Schema.enumOf("Who runs it (default player)", "player", "op", "server"))
-                        .prop("cooldown_seconds", Schema.integer("Per-player cooldown").range(0, 31_536_000))
-                        .prop("delay_ticks", Schema.integer("Wait before running").range(0, 72_000))
+                        .prop("cooldown_seconds", Schema.integer("Per-player cooldown (at most one year by default)").min(0))
+                        .prop("delay_ticks", Schema.integer("Wait before running (at most 72000, one hour, by default)").min(0))
                         .prop("permission", Schema.string("Permission the clicker needs").maxLength(128))
-                        .prop("cost", Schema.number("Vault money the clicker pays").range(0, 1_000_000_000))
+                        .prop("cost", Schema.number("Vault money the clicker pays (at most 1000000000 by default)").min(0))
                         .prop("command_id", Schema.integer("remove: the command's id from npc_query get"))))
                 .effect(Effect.ADMIN)
                 .handler(npcs.s.twoStep("npc_commands", this::preview, this::execute));
@@ -65,7 +66,11 @@ final class ClickCommands {
     private record Plan(String line, Checks.RunAs as, CommandTrait.Hand hand, Commands.Decision decision) {}
 
     private Plan plan(Args a, CallContext ctx) {
-        String line = Checks.commandLine(a.string("command"));
+        Settings cfg = npcs.cfg;
+        String line = Checks.commandLine(a.string("command"), cfg.commandMaxLength());
+        a.intIn("cooldown_seconds", 0, 0, cfg.commandMaxCooldownSeconds());
+        a.intIn("delay_ticks", 0, 0, cfg.commandMaxDelayTicks());
+        Checks.numberIn(a, "cost", 0, 0, cfg.commandMaxCost());
         Checks.RunAs as = Checks.RunAs.of(a.optString("as", "player"));
         String handName = a.has("hand") ? a.action("hand", HANDS) : "right";
         CommandTrait.Hand hand = CommandTrait.Hand.valueOf(handName.toUpperCase(Locale.ROOT));

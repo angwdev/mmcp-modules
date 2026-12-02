@@ -29,8 +29,6 @@ import org.bukkit.entity.Player;
  * player's stored profile is loaded (and saved) on a worker, because that is a database round trip.
  */
 public final class McMmoModule implements Addon {
-    private static final long DB_TIMEOUT_MS = 15_000;
-
     private record OfflineEdit(UUID id, PrimarySkillType skill) {}
 
     private AddonServices s;
@@ -87,10 +85,14 @@ public final class McMmoModule implements Addon {
                                 .req("action", Schema.enumOf("Action", "add_xp", "set_level"))
                                 .req("player", Schema.string(null))
                                 .req("skill", Schema.string("e.g. mining, woodcutting, swords"))
-                                .prop("xp", Schema.number(null).range(1, 10_000_000))
-                                .prop("level", Schema.integer(null).range(0, 100_000)))
+                                .prop("xp", Schema.number("Raw XP (the server sets the max, 10000000 by default)").min(1))
+                                .prop("level", Schema.integer("Level (the server sets the max, 100000 by default)").min(0)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
+    }
+
+    private long dbTimeoutMs() {
+        return s.config().getLong("timeouts.database-ms", 15_000, 1_000, 300_000);
     }
 
     /** Reads mcMMO's database: worker thread only (mcMMO itself loads and saves profiles asynchronously). */
@@ -126,7 +128,7 @@ public final class McMmoModule implements Addon {
         });
         if (offline != null) {
             // One profile load for every skill, instead of ExperienceAPI's one load per call.
-            PlayerProfile prof = s.async(() -> storedProfile(offline, m.get("player")), DB_TIMEOUT_MS);
+            PlayerProfile prof = s.async(() -> storedProfile(offline, m.get("player")), dbTimeoutMs());
             int power = 0;
             for (PrimarySkillType st : PrimarySkillType.values()) {
                 int level = prof.getSkillLevel(st);
@@ -142,6 +144,14 @@ public final class McMmoModule implements Addon {
         boolean addXp = a.action("action", List.of("add_xp", "set_level")).equals("add_xp");
         float xp = addXp ? (float) a.number("xp") : 0;
         int lvl = addXp ? 0 : a.integer("level");
+        if (addXp) {
+            double maxXp = s.config().getDouble("limits.max-xp", 10_000_000, 1, 1_000_000_000);
+            double raw = a.number("xp");
+            if (!(raw >= 1) || raw > maxXp) throw ToolError.invalid("'xp' must be between 1 and " + (long) maxXp + " (got " + raw + ")");
+        } else {
+            int maxLevel = s.config().getInt("limits.max-level", 100_000, 1, 10_000_000);
+            if (lvl < 0 || lvl > maxLevel) throw ToolError.invalid("'level' must be between 0 and " + maxLevel + " (got " + lvl + ")");
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         OfflineEdit offline = s.sync(() -> {
             OfflinePlayer op = s.player(a.string("player"));
@@ -164,7 +174,7 @@ public final class McMmoModule implements Addon {
                 else prof.modifySkill(offline.skill(), lvl);
                 prof.save(false); // written here; false = a failed save is retried async, not on the server thread
                 return prof.getSkillLevel(offline.skill());
-            }, DB_TIMEOUT_MS));
+            }, dbTimeoutMs()));
         }
         return ToolResult.of(m);
     }

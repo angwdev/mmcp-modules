@@ -28,6 +28,8 @@ import org.bukkit.entity.Player;
  * persistent changes go through TAB's own commands.
  */
 public final class TabModule implements Addon {
+    private static final String HEADER_FOOTER = "Max 1000 characters unless the server set another limit";
+    private static final String NAME_PART = "Max 256 characters unless the server set another limit";
     private AddonServices s;
 
 
@@ -110,9 +112,9 @@ public final class TabModule implements Addon {
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "header_footer", "tab_name", "nametag", "hide_nametag", "show_nametag", "reset"))
                                 .prop("player", Schema.string(null))
-                                .prop("header", Schema.string(null).maxLength(1000)).prop("footer", Schema.string(null).maxLength(1000))
-                                .prop("prefix", Schema.string(null).maxLength(256)).prop("name", Schema.string(null).maxLength(256))
-                                .prop("suffix", Schema.string(null).maxLength(256)))
+                                .prop("header", Schema.string(HEADER_FOOTER)).prop("footer", Schema.string(HEADER_FOOTER))
+                                .prop("prefix", Schema.string(NAME_PART)).prop("name", Schema.string(NAME_PART))
+                                .prop("suffix", Schema.string(NAME_PART)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
     }
@@ -143,8 +145,21 @@ public final class TabModule implements Addon {
         }));
     }
 
+    /** Text arguments within the configured lengths (read per call, so /mmcp reload applies). */
+    private void checkLengths(Args a) {
+        int hf = s.config().getInt("limits.max-header-footer-length", 1000, 1, 10_000);
+        int part = s.config().getInt("limits.max-name-part-length", 256, 1, 10_000);
+        for (String k : List.of("header", "footer")) {
+            if (a.has(k) && a.string(k).length() > hf) throw ToolError.invalid("'" + k + "' is longer than " + hf + " characters");
+        }
+        for (String k : List.of("prefix", "name", "suffix")) {
+            if (a.has(k) && a.string(k).length() > part) throw ToolError.invalid("'" + k + "' is longer than " + part + " characters");
+        }
+    }
+
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("header_footer", "tab_name", "nametag", "hide_nametag", "show_nametag", "reset"));
+        checkLengths(a);
         return ToolResult.of(s.sync(() -> {
             TabAPI t = TabAPI.getInstance();
             Map<String, Object> m = new LinkedHashMap<>();

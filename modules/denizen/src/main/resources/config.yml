@@ -1,0 +1,68 @@
+# MMCP-Denizen configuration (plugins/MMCP-Denizen/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default. A number
+# outside its range is moved to the nearest end of the range.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# denizen_script (ADMIN): script files under plugins/Denizen/scripts/mmcp/.
+scripts:
+  # Largest script the tools read, write or check, in bytes (262144 = 256 KB). MMCP's own
+  # http.max-request-bytes also limits what a client can send. 1024-16777216.
+  max-bytes: 262144
+  # How long a write, remove or restore waits for another one to finish before it gives up, in
+  # seconds. 1-600.
+  lock-wait-seconds: 30
+  # Checker warnings listed in a write result (the count always covers all). 0-10000.
+  warnings-listed: 20
+
+# denizen_script_check, and the check before every write.
+checker:
+  # Most findings listed in one result; errors are kept first, and the counts cover all. 1-100000.
+  max-findings: 200
+  # How deep tags inside tag parameters are followed before the checker stops and warns. 1-256.
+  max-tag-depth: 32
+
+# Denizen debug output captured from a script reload or a denizen_run queue.
+debug:
+  # Most lines kept per reload or run; the rest are counted as lines_dropped. 1-100000.
+  max-lines: 300
+  # Longest line kept, in characters; longer ones are cut. 80-100000.
+  max-line-length: 1000
+  # Reload warnings listed in a result. 0-10000.
+  reload-warnings-listed: 20
+  # Load errors from other script files listed in a result (errors_total counts all). 0-10000.
+  reload-other-errors-listed: 10
+
+# denizen_run (ADMIN).
+run:
+  # How long a run waits for its queue when the call gives no wait_seconds, in seconds.
+  # 0-600; never more than max-wait-seconds.
+  default-wait-seconds: 5
+  # Longest wait_seconds a call may ask for, in seconds. 0-600.
+  max-wait-seconds: 30
+  # Most definitions passed to a task. 1-10000.
+  max-definitions: 32
+  # Longest command line, in characters. 16-100000.
+  max-line-length: 2000
+
+# denizen_meta (READ).
+meta:
+  # Search results when the call gives no limit. 1-1000; never more than search-max-limit.
+  search-default-limit: 10
+  # Most search results a call may ask for. 1-1000.
+  search-max-limit: 50
+  # Documented events listed for an event line. 1-1000.
+  event-matches: 5
+  # Mechanisms listed for one name. 1-1000.
+  mechanisms: 10
+  # Tags listed for a bare tag name (such as 'flag'). 1-1000.
+  tags-named: 25
+
+# denizen_edit (WRITE): Denizen flags.
+flags:
+  # Longest flag value, in characters. 1-1000000.
+  max-value-length: 4000
+  # Longest expiry, in seconds (315360000 = ten years). 1-2147483647.
+  max-expire-seconds: 315360000

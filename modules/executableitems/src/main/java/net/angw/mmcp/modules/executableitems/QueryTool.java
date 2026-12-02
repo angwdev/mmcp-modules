@@ -37,7 +37,8 @@ final class QueryTool {
                 .title("ExecutableItems: items and schema")
                 .description("""
                         Read ExecutableItems custom items. Actions:
-                        list {contains?, folder?, limit?=100}: item ids with folder, material and name.
+                        list {contains?, folder?, limit?=100}: item ids with folder, material and name (limit defaults and \
+                        maximum: query.* in the module's config.yml).
                         get {id, raw?}: one item: its fields as ei_item takes them, other keys MMCP keeps but does not model, \
                         every activator with its trigger and command lines (each classified: allowlisted mini-command, other \
                         mini-command, console command), whether ei_activator may edit it, and the built item. raw: true adds \
@@ -53,10 +54,10 @@ final class QueryTool {
                         .prop("id", Schema.string("get: item id"))
                         .prop("raw", Schema.bool("get: include the YAML file"))
                         .prop("contains", Schema.string("list/schema: filter (case-insensitive)"))
-                        .prop("folder", Schema.string("list: only this folder under items/ (mmcp holds MMCP's items)"))
+                        .prop("folder", Schema.string("list: only this folder under items/ (mmcp holds MMCP's items unless items.folder says otherwise)"))
                         .prop("section", Schema.enumOf("schema: what to list", SECTIONS))
                         .prop("list", Schema.enumOf("schema mini_commands: one command list", ListKind.ids()))
-                        .prop("limit", Schema.integer("Max entries").range(1, 500)))
+                        .prop("limit", Schema.integer("Max entries (up to query.max-limit, default 500)").min(1)))
                 .effect(Effect.READ)
                 .handler((a, ctx) -> {
                     String action = a.action("action", ACTIONS);
@@ -71,7 +72,8 @@ final class QueryTool {
     private Map<String, Object> list(Args a) throws Exception {
         String q = a.optString("contains", "").toLowerCase(Locale.ROOT);
         String folder = a.optString("folder", null);
-        int limit = a.intIn("limit", 100, 1, 500);
+        Settings settings = ei.settings();
+        int limit = a.intIn("limit", settings.queryListDefault(), 1, settings.queryMaxLimit());
         return ei.s.sync(() -> {
             List<Map<String, Object>> rows = new ArrayList<>();
             List<ExecutableItem> all = new ArrayList<>(Ei.manager().getAllObjects());
@@ -159,16 +161,27 @@ final class QueryTool {
 
     // ---- schema --------------------------------------------------------------------------------------------------
 
+    /** The WRITE caps by group, as config.yml's write-caps sets them. */
+    private static Map<String, Object> writeCaps(MiniCommands.Policy policy) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("DAMAGE, DAMAGE_NO_KNOCKBACK", policy.caps().get("DAMAGE"));
+        m.put("HEAL, REGAIN_HEALTH", policy.caps().get("HEAL"));
+        m.put("REGAIN_FOOD, REGAIN_SATURATION", policy.caps().get("REGAIN_FOOD"));
+        m.put("BURN (seconds)", policy.caps().get("BURN"));
+        return m;
+    }
+
     private Map<String, Object> schema(Args a) throws Exception {
         String section = a.action("section", SECTIONS);
         String q = a.optString("contains", "").toLowerCase(Locale.ROOT);
-        int limit = a.intIn("limit", 60, 1, 500);
+        Settings settings = ei.settings();
+        int limit = a.intIn("limit", settings.querySchemaDefault(), 1, settings.queryMaxLimit());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("section", section);
         switch (section) {
             case "fields" -> {
-                out.put("ei_item", Catalog.ITEM_FIELDS);
-                out.put("ei_activator", Catalog.ACTIVATOR_FIELDS);
+                out.put("ei_item", Catalog.itemFields(settings.items()));
+                out.put("ei_activator", Catalog.activatorFields(settings.activators()));
                 out.put("note", "Fields not listed here stay as they are in the file; ExecutableItems' own editor (/ei edit) or an "
                         + "operator can set them. schema section=keys lists every key ExecutableItems knows.");
             }
@@ -194,7 +207,7 @@ final class QueryTool {
             }
             case "mini_commands" -> {
                 ListKind only = a.has("list") ? ListKind.of(a.action("list", ListKind.ids())) : null;
-                MiniCommands.Registry reg = ei.registry();
+                MiniCommands.Registry reg = ei.registry(settings.lines());
                 Map<String, Object> lists = new LinkedHashMap<>();
                 for (Map.Entry<ListKind, List<SCommand>> e : ei.s.sync(Ei::commandObjects).entrySet()) {
                     if (only != null && e.getKey() != only) continue;
@@ -221,8 +234,12 @@ final class QueryTool {
                     lists.put(e.getKey().id(), rows);
                 }
                 out.put("lists", lists);
-                out.put("directives", List.of("DELAY <seconds>", "DELAYTICK <ticks>", "LOOP START: <n> ... LOOP END (n <= 100)",
-                        "RANDOM RUN: <n> ... RANDOM END"));
+                MiniCommands.Policy policy = reg.policy();
+                out.put("directives", List.of("DELAY <seconds> (up to " + policy.maxDelayTicks() / 20 + ")",
+                        "DELAYTICK <ticks> (up to " + policy.maxDelayTicks() + ")",
+                        "LOOP START: <n> ... LOOP END (n <= " + policy.maxLoop() + ")", "RANDOM RUN: <n> ... RANDOM END"));
+                out.put("write_caps", writeCaps(policy));
+                out.put("write_limits", Map.of("max_lines", policy.maxLines(), "max_line_length", policy.maxLineLength()));
                 out.put("note", "target_commands use the player list's names. Damage and healing amounts are capped at the WRITE tier; "
                         + "shown text may not carry click tags. Anything that is not a mini-command runs as a console command.");
             }

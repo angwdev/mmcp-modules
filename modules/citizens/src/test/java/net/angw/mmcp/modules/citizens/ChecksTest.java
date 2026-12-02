@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,6 +22,10 @@ class ChecksTest {
         Map<String, Object> m = new LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
         return new Args(m);
+    }
+
+    private static List<Checks.Price> prices(List<Args> entries) {
+        return Checks.prices("cost", entries, Checks.PriceLimits.DEFAULTS);
     }
 
     private static void refused(String text) {
@@ -101,7 +106,7 @@ class ChecksTest {
 
     @Test
     void pricesNeedExactlyOneKind() {
-        List<Checks.Price> p = Checks.prices("cost", List.of(
+        List<Checks.Price> p = prices(List.of(
                 args("item", "minecraft:bread", "amount", 16),
                 args("money", 5.005),
                 args("levels", 3)));
@@ -109,20 +114,45 @@ class ChecksTest {
         assertEquals(new Checks.MoneyPrice(5.01), p.get(1));
         assertEquals(new Checks.LevelsPrice(3), p.get(2));
 
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("item", "minecraft:bread", "money", 1))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args())));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 0))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("item", "minecraft:bread", "money", 1))));
+        assertThrows(ToolError.class, () -> prices(List.of(args())));
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", 0))));
         // rounded to cents before the "above 0" check: these would be stored as 0.0
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 0.001))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 0.0049))));
-        assertEquals(new Checks.MoneyPrice(0.01), Checks.prices("cost", List.of(args("money", 0.005))).getFirst());
-        assertEquals(new Checks.MoneyPrice(0.01), Checks.prices("cost", List.of(args("money", 0.01))).getFirst());
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 1_000_000_000.01))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", -3))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 5, "amount", 2))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("item", "minecraft:bread", "amount", 0))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("item", "minecraft:bread", "amount", 10_000))));
-        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("levels", 0))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", 0.001))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", 0.0049))));
+        assertEquals(new Checks.MoneyPrice(0.01), prices(List.of(args("money", 0.005))).getFirst());
+        assertEquals(new Checks.MoneyPrice(0.01), prices(List.of(args("money", 0.01))).getFirst());
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", 1_000_000_000.01))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", -3))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("money", 5, "amount", 2))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("item", "minecraft:bread", "amount", 0))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("item", "minecraft:bread", "amount", 10_000))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("levels", 0))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("levels", 10_001))));
+        assertThrows(ToolError.class, () -> prices(List.of(args("item", "minecraft:bread", "amount", 64 * 9 + 1))));
+        assertEquals(8, prices(Collections.nCopies(8, args("levels", 1))).size());
+        assertThrows(ToolError.class, () -> prices(Collections.nCopies(9, args("levels", 1))));
+    }
+
+    @Test
+    void priceLimitsComeFromTheCaller() {
+        Checks.PriceLimits tight = new Checks.PriceLimits(2, 10, 50, 5);
+        assertEquals(2, Checks.prices("cost", List.of(args("money", 50), args("levels", 5)), tight).size());
+        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("levels", 1), args("levels", 1), args("levels", 1)), tight));
+        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("item", "minecraft:bread", "amount", 11)), tight));
+        ToolError e = assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("money", 50.01)), tight));
+        assertTrue(e.getMessage().contains("at most 50"), e.getMessage());
+        assertThrows(ToolError.class, () -> Checks.prices("cost", List.of(args("levels", 6)), tight));
+    }
+
+    @Test
+    void numberInChecksTheRangeAndDefault() {
+        assertEquals(32, Checks.numberIn(args(), "radius", 32, 1, 512));
+        assertEquals(100.5, Checks.numberIn(args("radius", 100.5), "radius", 32, 1, 512));
+        ToolError e = assertThrows(ToolError.class, () -> Checks.numberIn(args("radius", 513), "radius", 32, 1, 512));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.code());
+        assertTrue(e.getMessage().contains("between 1 and 512"), e.getMessage());
+        assertThrows(ToolError.class, () -> Checks.numberIn(args("radius", 0.5), "radius", 32, 1, 512));
     }
 
     @Test
@@ -161,8 +191,11 @@ class ChecksTest {
 
     @Test
     void commandLineStripsSlashes() {
-        assertEquals("warp shop", Checks.commandLine("  //warp shop "));
-        assertThrows(ToolError.class, () -> Checks.commandLine(" / "));
+        assertEquals("warp shop", Checks.commandLine("  //warp shop ", 512));
+        assertThrows(ToolError.class, () -> Checks.commandLine(" / ", 512));
+        assertEquals("x".repeat(512), Checks.commandLine("x".repeat(512), 512));
+        assertThrows(ToolError.class, () -> Checks.commandLine("x".repeat(513), 512));
+        assertThrows(ToolError.class, () -> Checks.commandLine("warp shop", 8));
     }
 
     @Test

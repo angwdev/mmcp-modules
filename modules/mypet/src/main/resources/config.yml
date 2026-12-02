@@ -1,0 +1,42 @@
+# MMCP-MyPet configuration (plugins/MMCP-MyPet/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default; a number outside
+# its range is clamped to the range.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+database:
+  # How long a call waits for MyPet's database (reading stored pets, removing or restoring one), in
+  # seconds (1 to 120). MyPet saves on one thread, so a busy server can make it slow; a call that runs out
+  # of time says so, and the change may still happen.
+  timeout-seconds: 5
+
+# What an in-game /agent task whose roles stay below ADMIN may do. MCP clients and ADMIN tasks are not limited.
+agent-tasks:
+  # mypet_edit actions such a task may use, on the asking player's own pets only. Actions: rename, add_xp,
+  # set_level, heal, feed, skilltree. Unknown names are ignored; an empty list ([]) allows none.
+  edit-actions: [rename]
+
+names:
+  # Longest pet name mypet_command and mypet_edit rename take, in characters including colour tags
+  # (16 to 4096). MyPet's own limit on the visible characters applies as well.
+  max-length: 256
+
+edit:
+  # Most XP one mypet_edit add_xp call gives (1 to 1000000000000).
+  max-add-xp: 1000000000
+  # Highest level mypet_edit set_level takes (1 to 1000000). MyPet's own level cap applies as well.
+  max-level: 10000
+
+query:
+  # Backups mypet_query backups lists, newest first (1 to 500).
+  backups-listed: 50
+  # The skilltree summary (mypet_query skilltrees without type or skilltree) names a tree's pet types
+  # when it applies to at most this many, and gives a count otherwise (0 to 200; 0 = always a count).
+  summary-type-names: 6
+
+restore:
+  # Largest pet snapshot mypet_restore reads, in bytes (65536 to 67108864). Snapshots hold a pet's
+  # backpack and gear; a few KB is usual.
+  max-snapshot-bytes: 1048576

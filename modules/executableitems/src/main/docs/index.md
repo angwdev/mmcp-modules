@@ -23,8 +23,17 @@ the official text is not licensed for copying.
 ## Where items live
 
 Each item is one file, `plugins/ExecutableItems/items/<folder>/<id>.yml`; the file name is the id, and it must be
-unique across all folders. Items MMCP creates go to `items/mmcp/`. Edits change an item's own file wherever it is.
+unique across all folders. Items MMCP creates go to `items/mmcp/` (`items.folder` in the module's config.yml). Edits
+change an item's own file wherever it is.
 ExecutableItems rewrites a file each time it loads it (it fills in defaults and renames old keys), so a result always
 shows the item as read back after the reload.
+
+## Settings
+
+The module's limits are in `plugins/MMCP-ExecutableItems/config.yml` and apply on `/mmcp reload`: item limits
+(`items.*`), activator limits (`activators.*`), the size of command lists and the delay and loop limits
+(`mini-commands.*`), the WRITE allowlist (`write-allowlist.*`) and its damage and healing caps (`write-caps.*`), the
+most items `ei_give` hands out (`give.max-amount`, default 256), and list sizes (`query.*`, `restore.*`). The numbers
+on these pages are the defaults. `ei_query action=schema` shows the values in force.
 
 See also: [items](items), [activators](activators), [mini-commands and tiers](mini-commands), [backups](backups).

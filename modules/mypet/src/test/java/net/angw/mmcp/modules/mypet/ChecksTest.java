@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 class ChecksTest {
     private static final UUID ALICE = UUID.fromString("00000000-0000-0000-0000-00000000a11c");
     private static final UUID BOB = UUID.fromString("00000000-0000-0000-0000-000000000b0b");
+    private static final List<String> RENAME_ONLY = Settings.DEFAULTS.agentEditActions();
 
     private static CallContext mcp(Effect scope) {
         return new CallContext("s", "token", scope, "client", CallContext.Progress.NONE);
@@ -58,12 +59,31 @@ class ChecksTest {
 
     @Test
     void inGameTaskMayOnlyRenameThroughMypetEdit() {
-        assertDoesNotThrow(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), "rename"));
+        assertDoesNotThrow(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), "rename", RENAME_ONLY));
         for (String a : List.of("add_xp", "set_level", "heal", "feed", "skilltree")) {
-            assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), a)), a);
-            assertDoesNotThrow(() -> Checks.requireOperator(mcp(Effect.WRITE), a));
-            assertDoesNotThrow(() -> Checks.requireOperator(inGame(ALICE, Effect.ADMIN), a));
+            assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), a, RENAME_ONLY)), a);
+            assertDoesNotThrow(() -> Checks.requireOperator(mcp(Effect.WRITE), a, RENAME_ONLY));
+            assertDoesNotThrow(() -> Checks.requireOperator(inGame(ALICE, Effect.ADMIN), a, RENAME_ONLY));
         }
+    }
+
+    @Test
+    void theConfigCanLetInGameTasksUseMoreEditActions() {
+        List<String> more = List.of("rename", "heal", "feed");
+        assertDoesNotThrow(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), "heal", more));
+        assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), "add_xp", more)));
+        assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.requireOperator(inGame(ALICE, Effect.WRITE), "rename", List.of())));
+    }
+
+    @Test
+    void xpAndLevelAreCappedByTheConfig() {
+        assertEquals(5.0, Checks.xp(5, 10));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.xp(11, 10)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.xp(0, 10)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.xp(Double.NaN, 10)));
+        assertEquals(10, Checks.level(10, 10));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.level(11, 10)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.level(0, 10)));
     }
 
     // ------------------------------------------------------------------ entity hook
@@ -137,31 +157,32 @@ class ChecksTest {
 
     @Test
     void namesTakeColoursOnly() {
-        assertEquals("Rex", Checks.petName(" Rex ", 32));
-        assertEquals("<red>Rex</red>", Checks.petName("<red>Rex</red>", 32));
-        assertEquals("<#ff8800><b>Rex", Checks.petName("<#ff8800><b>Rex", 32));
-        assertEquals("<gradient:red:#0000ff>Rex</gradient>", Checks.petName("<gradient:red:#0000ff>Rex</gradient>", 32));
-        assertEquals("<rainbow>Rex", Checks.petName("<rainbow>Rex", 32));
-        assertEquals("<!italic>Rex", Checks.petName("<!italic>Rex", 32));
+        assertEquals("Rex", Checks.petName(" Rex ", 32, 256));
+        assertEquals("<red>Rex</red>", Checks.petName("<red>Rex</red>", 32, 256));
+        assertEquals("<#ff8800><b>Rex", Checks.petName("<#ff8800><b>Rex", 32, 256));
+        assertEquals("<gradient:red:#0000ff>Rex</gradient>", Checks.petName("<gradient:red:#0000ff>Rex</gradient>", 32, 256));
+        assertEquals("<rainbow>Rex", Checks.petName("<rainbow>Rex", 32, 256));
+        assertEquals("<!italic>Rex", Checks.petName("<!italic>Rex", 32, 256));
     }
 
     @Test
     void namesRefuseActiveTags() {
         for (String bad : List.of("<click:run_command:/op me>Rex", "<hover:show_text:'x'>Rex", "<insert:op>Rex",
                 "<lang:x>Rex", "<selector:@a>", "<key:key.jump>", "<nbt:block:1 2 3:x>")) {
-            assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.petName(bad, 64)), bad);
+            assertEquals(ErrorCode.FORBIDDEN, code(() -> Checks.petName(bad, 64, 256)), bad);
         }
     }
 
     @Test
     void namesRefuseOddText() {
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("", 32)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("<red></red>", 32)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("a\nb", 32)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("§cRex", 32)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("a < b", 32)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("x".repeat(33), 32)));
-        assertEquals("<red>" + "x".repeat(32), Checks.petName("<red>" + "x".repeat(32), 32), "tags do not count");
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("", 32, 256)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("<red></red>", 32, 256)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("a\nb", 32, 256)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("§cRex", 32, 256)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("a < b", 32, 256)));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("x".repeat(33), 32, 256)));
+        assertEquals("<red>" + "x".repeat(32), Checks.petName("<red>" + "x".repeat(32), 32, 256), "tags do not count");
+        assertEquals(ErrorCode.INVALID_ARGUMENT, code(() -> Checks.petName("<red>" + "x".repeat(20), 32, 24)), "the configured length counts tags");
     }
 
     // ------------------------------------------------------------------ lookup

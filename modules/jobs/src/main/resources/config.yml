@@ -1,0 +1,12 @@
+# MMCP-Jobs settings (plugins/MMCP-Jobs/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+limits:
+  # Most levels one jobs_edit promote or demote may move. 1 to 1000000.
+  max-levels: 1000
+  # Most XP one jobs_edit add_xp may give. 1 to 1000000000000.
+  max-xp: 1000000000

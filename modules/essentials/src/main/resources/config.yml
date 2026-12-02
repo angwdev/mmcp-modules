@@ -1,0 +1,16 @@
+# MMCP-Essentials settings (plugins/MMCP-Essentials/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+mail:
+  # Name shown as the sender of mail from essentials_edit send_mail. Empty = MMCP.
+  sender-name: MMCP
+  # Longest mail message, in characters. 1 to 10000.
+  max-length: 500
+
+spawn:
+  # EssentialsSpawn group used when spawn / set_spawn get no group.
+  default-group: default

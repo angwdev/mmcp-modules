@@ -18,7 +18,7 @@ arguments:
 4. Set what it fights with `sentinel_edit` (see its description): monsters are the usual choice.
    Do not set players as targets unless the server owner asked for it in so many words.
 5. A patrol: `npc_edit {action: "waypoints", id, mode: "linear", points: [...]}`. Points at most 128
-   blocks apart, in the guard's world. Or `mode: "wander"` with `x_range` to roam.
+   blocks apart by default (`waypoints.max-leg` in the module's config.yml), in the guard's world. Or `mode: "wander"` with `x_range` to roam.
 6. Read back with `npc_query {action: "get", id}` and `sentinel_query`, and report.
 
 Reference: `mmcp://docs/citizens/npcs`; Sentinel's own docs: <https://wiki.citizensnpcs.co/Sentinel>.

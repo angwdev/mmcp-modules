@@ -68,11 +68,12 @@ final class ScriptTools {
                         - remove {path}: two-step (preview + confirm_token); backed up first.
                         - restore {backup, path?}: two-step; puts files from a backup back (path limits it to one file) and reloads.
                         - backups: earlier backups (id, label, files).
-                        Test a written task with denizen_run.""")
+                        Files are at most 256 KB by default (scripts.max-bytes in the module's config.yml). Test a written \
+                        task with denizen_run.""")
                 .schema(host.s.withConfirm(Schema.object()
                         .req("action", Schema.enumOf("Action", ACTIONS))
                         .prop("path", Schema.string("File relative to plugins/Denizen/scripts/mmcp/").maxLength(200))
-                        .prop("content", Schema.string("write: the whole file").maxLength(ScriptFiles.MAX_BYTES))
+                        .prop("content", Schema.string("write: the whole file"))
                         .prop("force", Schema.bool("write: write even if the check finds errors"))
                         .prop("backup", Schema.string("restore: backup id from action=backups").maxLength(64))))
                 .effect(Effect.ADMIN)
@@ -110,8 +111,8 @@ final class ScriptTools {
     }
 
     /** Takes the lock for a change; BUSY when another one holds it for long (never waits on the server thread). */
-    private static void lockChanges() throws InterruptedException {
-        boolean got = Bukkit.isPrimaryThread() ? CHANGES.tryLock() : CHANGES.tryLock(30, TimeUnit.SECONDS);
+    private void lockChanges() throws InterruptedException {
+        boolean got = Bukkit.isPrimaryThread() ? CHANGES.tryLock() : CHANGES.tryLock(host.cfg.scriptLockWaitSeconds(), TimeUnit.SECONDS);
         if (!got) throw new ToolError(ErrorCode.BUSY, "Another denizen_script change is still running", "Retry shortly");
     }
 
@@ -138,7 +139,10 @@ final class ScriptTools {
     private Map<String, Object> get(Args a) throws Exception {
         Path f = ScriptFiles.resolve(root(), a.string("path"));
         if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) throw ToolError.notFound("No script file " + a.string("path"), "denizen_script action=list");
-        if (Files.size(f) > ScriptFiles.MAX_BYTES) throw new ToolError(ErrorCode.LIMIT_EXCEEDED, "The file is over 256 KB");
+        int max = host.cfg.scriptMaxBytes();
+        if (Files.size(f) > max) {
+            throw new ToolError(ErrorCode.LIMIT_EXCEEDED, "The file is over " + ScriptFiles.size(max) + " (scripts.max-bytes in the module's config.yml)");
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("path", ScriptFiles.normalize(a.string("path")));
         m.put("content", Untrusted.wrap("denizen_script", Files.readString(f, StandardCharsets.UTF_8)));
@@ -149,7 +153,7 @@ final class ScriptTools {
         String rel = ScriptFiles.normalize(a.string("path"));
         if (!a.has("content")) throw ToolError.invalid("write needs content");
         String content = a.string("content");
-        if (content.getBytes(StandardCharsets.UTF_8).length > ScriptFiles.MAX_BYTES) throw ToolError.invalid("content is over 256 KB");
+        ScriptFiles.checkSize(content, host.cfg.scriptMaxBytes());
         if (content.isBlank()) throw ToolError.invalid("content is empty; use action=remove to delete a file");
         gate(ctx, "write");
         boolean force = a.bool("force", false);
@@ -184,7 +188,8 @@ final class ScriptTools {
         m.put("created", !existed);
         m.put("backup", b.id());
         m.put("check", Map.of("errors", check.errors(), "warnings", check.warnings(), "forced", force && !check.ok()));
-        if (check.warnings() > 0) m.put("check_warnings", warnings(check));
+        int warningsListed = host.cfg.scriptWarningsListed();
+        if (check.warnings() > 0 && warningsListed > 0) m.put("check_warnings", warnings(check, warningsListed));
         List<String> names = new ArrayList<>(check.scripts());
         names.add(file.getFileName().toString());
         Map<String, List<String>> loaded = host.s.sync(DenizenHost::loadedScriptsByFile);
@@ -193,7 +198,7 @@ final class ScriptTools {
         List<String> missing = new ArrayList<>(check.scripts());
         missing.removeAll(nowLoaded);
         if (!missing.isEmpty()) m.put("not_loaded", missing);
-        m.put("load", r.describe(names));
+        m.put("load", describe(r, names));
         String w = host.versionWarning();
         if (w != null) m.put("version_warning", w);
         return m;
@@ -213,10 +218,14 @@ final class ScriptTools {
         return b.toString().strip();
     }
 
-    private static List<Object> warnings(ScriptChecker.Result r) {
+    private static List<Object> warnings(ScriptChecker.Result r, int max) {
         List<Object> out = new ArrayList<>();
-        for (Finding f : r.findings()) if (f.severity().equals(Finding.WARNING) && out.size() < 20) out.add(f.toMap());
+        for (Finding f : r.findings()) if (f.severity().equals(Finding.WARNING) && out.size() < max) out.add(f.toMap());
         return out;
+    }
+
+    private Map<String, Object> describe(DenizenHost.Reload r, List<String> names) {
+        return r.describe(names, host.cfg.reloadWarningsListed(), host.cfg.reloadOtherErrorsListed());
     }
 
     static void writeAtomically(Path file, String content) throws IOException {
@@ -359,7 +368,7 @@ final class ScriptTools {
         } finally {
             CHANGES.unlock();
         }
-        m.put("load", r.describe(names));
+        m.put("load", describe(r, names));
         return ToolResult.of(m);
     }
 }

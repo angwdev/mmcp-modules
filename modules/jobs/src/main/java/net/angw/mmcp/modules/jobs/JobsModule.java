@@ -85,8 +85,8 @@ public final class JobsModule implements Addon {
                                 .req("action", Schema.enumOf("Action", "join", "leave", "promote", "demote", "add_xp"))
                                 .req("player", Schema.string(null))
                                 .req("job", Schema.string(null))
-                                .prop("levels", Schema.integer(null).range(1, 1000))
-                                .prop("xp", Schema.number(null).range(0.01, 1e9)))
+                                .prop("levels", Schema.integer("Levels (the server sets the max, 1000 by default)").min(1))
+                                .prop("xp", Schema.number("XP (the server sets the max, 1e9 by default)").min(0.01)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
     }
@@ -124,6 +124,11 @@ public final class JobsModule implements Addon {
         }));
     }
 
+    /** The levels argument within the configured limit (read per call, so /mmcp reload applies). */
+    private int levels(Args a) {
+        return a.intIn("levels", 1, 1, s.config().getInt("limits.max-levels", 1000, 1, 1_000_000));
+    }
+
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("join", "leave", "promote", "demote", "add_xp"));
         return ToolResult.of(s.sync(() -> {
@@ -139,11 +144,14 @@ public final class JobsModule implements Addon {
                 case "leave" -> {
                     if (!pm.leaveJob(p, j)) throw ToolError.invalid(p.getName() + " does not have " + j.getName());
                 }
-                case "promote" -> pm.promoteJob(p, j, a.optInt("levels", 1));
-                case "demote" -> pm.demoteJob(p, j, a.optInt("levels", 1));
+                case "promote" -> pm.promoteJob(p, j, levels(a));
+                case "demote" -> pm.demoteJob(p, j, levels(a));
                 case "add_xp" -> {
                     if (!p.isInJob(j)) throw ToolError.invalid(p.getName() + " does not have " + j.getName());
-                    pm.addExperience(p, j, a.number("xp"));
+                    double xp = a.number("xp");
+                    double max = s.config().getDouble("limits.max-xp", 1e9, 1, 1e12);
+                    if (!(xp >= 0.01) || xp > max) throw ToolError.invalid("'xp' must be between 0.01 and " + max + " (got " + xp + ")");
+                    pm.addExperience(p, j, xp);
                 }
                 default -> throw new IllegalStateException();
             }

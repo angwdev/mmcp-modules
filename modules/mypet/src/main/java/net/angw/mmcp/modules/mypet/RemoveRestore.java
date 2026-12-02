@@ -17,10 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import net.angw.mmcp.api.Args;
 import net.angw.mmcp.api.Backups;
 import net.angw.mmcp.api.CallContext;
@@ -95,7 +91,7 @@ final class RemoveRestore {
         String ref = a.nonBlank("pet");
         MyPetPlayer rec = pets.s.sync(() -> Pets.record(owner));
         if (rec == null) throw ToolError.notFound(owner.getName() + " has no pets");
-        List<StoredPet> all = Pets.stored(rec);
+        List<StoredPet> all = pets.stored(rec);
         Found live = pets.s.sync(() -> {
             Map<String, String> names = new LinkedHashMap<>();
             for (Pet x : Pets.active(owner)) names.put(x.getUUID().toString(), Checks.visibleName(x.getPetName()));
@@ -129,7 +125,7 @@ final class RemoveRestore {
             if (f.active() != null) MyPetApi.getPetManager().deactivatePet(f.record(), f.active(), false);
             return null;
         });
-        boolean removed = await(MyPetPlugin.getInstance().getRepository().removePet(f.uuid()), "remove the pet");
+        boolean removed = pets.await(MyPetPlugin.getInstance().getRepository().removePet(f.uuid()), "remove the pet");
         MyPetPlugin.getInstance().getRepository().updateMyPetPlayer(f.record());
         MyPetApi.getPetManager().refreshOwnership(f.record());
         Map<String, Object> out = new LinkedHashMap<>();
@@ -171,7 +167,7 @@ final class RemoveRestore {
             if (f.endsWith(".nbt")) file = pets.s.backups().file(b, f);
         }
         if (file == null || !Files.isRegularFile(file)) throw ToolError.notFound("Backup " + id + " holds no pet snapshot");
-        CompoundBinaryTag tag = BinaryTagIO.reader(1 << 20).read(file, BinaryTagIO.Compression.GZIP);
+        CompoundBinaryTag tag = BinaryTagIO.reader(pets.settings().maxSnapshotBytes()).read(file, BinaryTagIO.Compression.GZIP);
         if (tag.getInt("format", 0) != FORMAT) throw ToolError.invalid("Backup " + id + " has an unknown snapshot format");
         UUID uuid = UUID.fromString(tag.getString("uuid"));
         UUID ownerId = UUID.fromString(tag.getString("owner"));
@@ -184,7 +180,7 @@ final class RemoveRestore {
         if (PetType.byNameOrNull(tag.getString("type")) == null) {
             throw new ToolError(ErrorCode.UNSUPPORTED, "Pet type " + tag.getString("type") + " is not available on this server");
         }
-        StoredPet existing = await(MyPetPlugin.getInstance().getRepository().getPet(uuid), "look the pet up");
+        StoredPet existing = pets.await(MyPetPlugin.getInstance().getRepository().getPet(uuid), "look the pet up");
         if (existing != null) {
             throw new ToolError(ErrorCode.INVALID_ARGUMENT, "Pet " + uuid + " still exists (" + Checks.visibleName(existing.getPetName())
                     + "); nothing to restore.", "Remove it first if the backup's version should replace it.");
@@ -207,7 +203,7 @@ final class RemoveRestore {
             if (rec == null) rec = MyPetApi.getPlayerManager().registerMyPetPlayer(sn.owner());
             return decode(sn.tag(), rec);
         });
-        boolean added = await(MyPetPlugin.getInstance().getRepository().addPet(pet), "store the pet");
+        boolean added = pets.await(MyPetPlugin.getInstance().getRepository().addPet(pet), "store the pet");
         if (!added) throw new ToolError(ErrorCode.INTERNAL, "MyPet's database did not take the pet back");
         MyPetApi.getPetManager().refreshOwnership(pet.owner());
         Map<String, Object> out = new LinkedHashMap<>();
@@ -264,20 +260,6 @@ final class RemoveRestore {
             return pets.s.backups().save(label, List.of(serverDir.relativize(file).toString().replace('\\', '/')));
         } finally {
             Files.deleteIfExists(file);
-        }
-    }
-
-    private static <T> T await(CompletableFuture<T> f, String what) {
-        try {
-            return f.get(Pets.STORE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "MyPet's database did not " + what + " within "
-                    + Pets.STORE_TIMEOUT_MS / 1000 + " s; it may still happen", "Check with mypet_query before retrying.");
-        } catch (ExecutionException e) {
-            throw new ToolError(ErrorCode.INTERNAL, "MyPet could not " + what + ": " + e.getCause());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "Interrupted while waiting for MyPet to " + what);
         }
     }
 }

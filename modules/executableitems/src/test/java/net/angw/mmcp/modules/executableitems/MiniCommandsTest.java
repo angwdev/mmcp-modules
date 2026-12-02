@@ -169,7 +169,7 @@ class MiniCommandsTest {
         assertEquals(Verdict.ALLOWED, MiniCommands.classify(reg, ListKind.PLAYER, "HURT 5").verdict());
         assertEquals(Verdict.DENIED, MiniCommands.classify(reg, ListKind.PLAYER, "MEND 41").verdict());
         assertEquals(Verdict.ALLOWED, MiniCommands.classify(reg, ListKind.PLAYER, "MEND 40").verdict());
-        assertEquals(40.0, MiniCommands.capFor(reg.of(ListKind.PLAYER).getFirst()));
+        assertEquals(40.0, MiniCommands.capFor(MiniCommands.CAPS, reg.of(ListKind.PLAYER).getFirst()));
     }
 
     private static List<Dispatch> dispatched(ListKind k, String line) {
@@ -235,9 +235,9 @@ class MiniCommandsTest {
         assertTrue(Collections.disjoint(MiniCommands.ALLOWED, MiniCommands.CHAT));
         assertTrue(Collections.disjoint(MiniCommands.ALLOWED, MiniCommands.SETBLOCK_DISPATCHERS));
         for (String line : List.of("CHAT hello", "CHAT /spawn", "SET_BLOCK STONE", "REPLACE_BLOCK STONE", "SET_BLOCK_POS 0 64 0 STONE")) {
-            assertFalse(MiniCommands.writeProblems(MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of(line))).isEmpty(), line);
+            assertFalse(MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of(line))).isEmpty(), line);
         }
-        assertFalse(MiniCommands.writeProblems(MiniCommands.classifyAll(REG, ListKind.BLOCK, List.of("SETTEMPBLOCK STONE 20"))).isEmpty());
+        assertFalse(MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, MiniCommands.classifyAll(REG, ListKind.BLOCK, List.of("SETTEMPBLOCK STONE 20"))).isEmpty());
     }
 
     @Test
@@ -264,7 +264,7 @@ class MiniCommandsTest {
         assertEquals(Verdict.ALLOWED, v(ListKind.PLAYER, "ACTIONBAR &eCharged 3"));
         assertEquals(Verdict.ALLOWED, v(ListKind.PLAYER, "ACTIONBAR ON FIRE 3"));
         // An existing list with it is a problem with a reason, not a failure to read the list.
-        List<MiniCommands.Problem> problems = MiniCommands.problems(MiniCommands.classifyAll(REG, ListKind.PLAYER,
+        List<MiniCommands.Problem> problems = MiniCommands.problems(MiniCommands.Policy.DEFAULTS, MiniCommands.classifyAll(REG, ListKind.PLAYER,
                 List.of("ACTIONBAR ON", "DELAY 2", "ACTIONBAR OFF")));
         assertEquals(2, problems.size());
         assertEquals(1, problems.getFirst().line());
@@ -335,13 +335,13 @@ class MiniCommandsTest {
     @Test
     void writeProblemsChecksBlocks() {
         var ok = MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of("LOOP START: 3", "PARTICLE particle:FLAME", "DELAYTICK 2", "LOOP END"));
-        assertTrue(MiniCommands.writeProblems(ok).isEmpty());
+        assertTrue(MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, ok).isEmpty());
         var open = MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of("LOOP START: 3", "PARTICLE particle:FLAME"));
-        assertFalse(MiniCommands.writeProblems(open).isEmpty());
+        assertFalse(MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, open).isEmpty());
         var nested = MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of("LOOP START: 3", "LOOP START: 2", "LOOP END", "LOOP END"));
-        assertFalse(MiniCommands.writeProblems(nested).isEmpty());
+        assertFalse(MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, nested).isEmpty());
         var console = MiniCommands.classifyAll(REG, ListKind.PLAYER, List.of("SEND_MESSAGE hi", "give %player% diamond"));
-        assertEquals(1, MiniCommands.writeProblems(console).size());
+        assertEquals(1, MiniCommands.writeProblems(MiniCommands.Policy.DEFAULTS, console).size());
     }
 
     @Test

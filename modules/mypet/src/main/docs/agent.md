@@ -13,8 +13,9 @@ not the body.
 - **An `/agent` task acts only on the asking player's own pets.** `mypet_command`, `mypet_edit`,
   `mypet_remove` and `mypet_restore` refuse another player's pet with FORBIDDEN, whatever the model
   was asked. MCP clients and tasks whose roles reach ADMIN are not limited.
-- **`mypet_edit` from an `/agent` task allows only `rename`.** XP, levels, healing, feeding and
-  skilltree changes are operator actions; a player cannot get them by asking the agent.
+- **`mypet_edit` from an `/agent` task allows only `rename`** by default (`agent-tasks.edit-actions` in
+  `plugins/MMCP-MyPet/config.yml`). XP, levels, healing, feeding and skilltree changes are operator
+  actions; a player cannot get them by asking the agent unless the server owner adds them to that list.
 - **The body does not hit pets.** `agent_attack` on a pet is refused unless the task came from the
   pet's owner, or the caller is ADMIN. `agent_use` on another player's pet is refused for `/agent`
   tasks.
@@ -34,4 +35,4 @@ llm:
 ```
 
 Add `mypet_edit` only if players should be able to rename through the agent (the other edits are
-refused for them anyway). Then `/mmcp reload`.
+refused for them unless `agent-tasks.edit-actions` lists them). Then `/mmcp reload`.

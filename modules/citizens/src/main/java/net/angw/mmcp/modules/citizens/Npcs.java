@@ -50,9 +50,12 @@ import org.bukkit.inventory.ItemStack;
  */
 final class Npcs {
     final AddonServices s;
+    /** The module's config.yml; read at each use. */
+    final Settings cfg;
 
     Npcs(AddonServices s) {
         this.s = s;
+        this.cfg = new Settings(s.config());
     }
 
     static NPCRegistry reg() {

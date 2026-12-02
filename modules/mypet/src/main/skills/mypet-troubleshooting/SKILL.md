@@ -24,7 +24,7 @@ Start with `mypet_query {player}`.
 | FORBIDDEN in an `/agent` task | It is someone else's pet, or an operator action. | Only the asking player's own pets; XP, levels, heal, feed need an operator. |
 | Body will not attack it | It is a pet. | By design; only the owner's own task may. |
 
-`TIMEOUT_MAY_COMPLETE` means MyPet's database was busy saving: wait a few seconds and read again
-before retrying a change.
+`TIMEOUT_MAY_COMPLETE` means MyPet's database was busy saving (the wait is `database.timeout-seconds`
+in the module's config.yml, default 5): wait a few seconds and read again before retrying a change.
 
 Reference: `mmcp://docs/mypet/index`; MyPet's wiki: <https://wiki.mypet-plugin.com>.

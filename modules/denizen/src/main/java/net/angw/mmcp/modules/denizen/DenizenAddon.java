@@ -62,7 +62,7 @@ public final class DenizenAddon implements Addon {
     @Override
     public void enable(AddonServices services) {
         this.host = new DenizenHost(services);
-        this.flags = new FlagTools(services);
+        this.flags = new FlagTools(services, host.cfg);
         String w = host.versionWarning();
         if (w != null) services.logger().warning(w);
     }

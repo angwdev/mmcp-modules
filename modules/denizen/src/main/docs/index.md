@@ -56,3 +56,7 @@ may report them as unknown.
 - Load errors are captured from Denizen's debug output. With global debug off (`/denizen debug`)
   nothing is printed, and the tools say so instead of reporting a clean load.
 - MMCP only writes under `plugins/Denizen/scripts/mmcp/`. Scripts elsewhere are left alone.
+- Script files are at most 256 KB (`scripts.max-bytes`), the checker lists at most 200 findings
+  (`checker.max-findings`), and a run keeps at most 300 debug lines (`debug.max-lines`) and waits at
+  most 30 seconds (`run.max-wait-seconds`). These and the module's other limits are set in
+  `plugins/MMCP-Denizen/config.yml`; `/mmcp reload` applies changes.

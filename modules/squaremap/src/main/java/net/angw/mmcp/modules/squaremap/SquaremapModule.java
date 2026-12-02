@@ -5,6 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +26,7 @@ import net.angw.mmcp.api.ToolResult;
 import org.bukkit.World;
 import xyz.jpenilla.squaremap.api.BukkitAdapter;
 import xyz.jpenilla.squaremap.api.Key;
+import xyz.jpenilla.squaremap.api.LayerProvider;
 import xyz.jpenilla.squaremap.api.MapWorld;
 import xyz.jpenilla.squaremap.api.Point;
 import xyz.jpenilla.squaremap.api.SimpleLayerProvider;
@@ -72,9 +74,10 @@ public final class SquaremapModule implements Addon {
         Squaremap api = SquaremapProvider.get();
         if (!api.iconRegistry().hasEntry(PIN)) api.iconRegistry().register(PIN, pin());
         for (MapWorld mw : api.mapWorlds()) {
-            SimpleLayerProvider p = SimpleLayerProvider.builder("MMCP").showControls(true).defaultHidden(false).layerPriority(50).zIndex(250).build();
+            // Holds the markers only; the layer squaremap sees reads its label and options from the config.
+            SimpleLayerProvider p = SimpleLayerProvider.builder("MMCP").build();
             if (mw.layerRegistry().hasEntry(LAYER)) mw.layerRegistry().unregister(LAYER);
-            mw.layerRegistry().register(LAYER, p);
+            mw.layerRegistry().register(LAYER, new Layer(p));
             layers.put(mw.identifier().asString(), p);
         }
     }
@@ -89,6 +92,49 @@ public final class SquaremapModule implements Addon {
             // squaremap already gone
         }
         layers.clear();
+    }
+
+    /**
+     * MMCP's layer as squaremap sees it: the markers of {@code markers}, with label and display options read from
+     * the config each time squaremap publishes (its own thread), so /mmcp reload applies them.
+     */
+    private final class Layer implements LayerProvider {
+        private final SimpleLayerProvider markers;
+
+        Layer(SimpleLayerProvider markers) {
+            this.markers = markers;
+        }
+
+        @Override
+        public String getLabel() {
+            String label = s.config().getString("layer.label", "MMCP");
+            return label.isEmpty() ? "MMCP" : label;
+        }
+
+        @Override
+        public boolean showControls() {
+            return s.config().getBoolean("layer.show-controls", true);
+        }
+
+        @Override
+        public boolean defaultHidden() {
+            return s.config().getBoolean("layer.default-hidden", false);
+        }
+
+        @Override
+        public int layerPriority() {
+            return s.config().getInt("layer.priority", 50, 0, 10_000);
+        }
+
+        @Override
+        public int zIndex() {
+            return s.config().getInt("layer.z-index", 250, 0, 10_000);
+        }
+
+        @Override
+        public Collection<Marker> getMarkers() {
+            return markers.getMarkers();
+        }
     }
 
     private static BufferedImage pin() {
@@ -132,9 +178,10 @@ public final class SquaremapModule implements Addon {
                                 .prop("x", Schema.number(null)).prop("z", Schema.number(null))
                                 .prop("x1", Schema.number(null)).prop("z1", Schema.number(null))
                                 .prop("x2", Schema.number(null)).prop("z2", Schema.number(null))
-                                .prop("radius", Schema.number(null).range(1, 100000))
-                                .prop("points", Schema.array(Schema.array(Schema.number(null), null).minItems(2).maxItems(2), "[[x,z], ...]").minItems(3).maxItems(500))
-                                .prop("tooltip", Schema.string(null).maxLength(300))
+                                .prop("radius", Schema.number("Blocks (the server sets the max, 100000 by default)").min(1))
+                                .prop("points", Schema.array(Schema.array(Schema.number(null), null).minItems(2).maxItems(2),
+                                        "[[x,z], ...] (the server sets the most points, 500 by default)").minItems(3))
+                                .prop("tooltip", Schema.string("The server sets the max length, 300 by default"))
                                 .prop("color", Schema.string("#RRGGBB"))
                                 .prop("fill_opacity", Schema.number(null).range(0, 1)))
                         .effect(Effect.WRITE)
@@ -178,8 +225,15 @@ public final class SquaremapModule implements Addon {
             }
             Marker marker = switch (action) {
                 case "rectangle" -> Marker.rectangle(Point.of(a.number("x1"), a.number("z1")), Point.of(a.number("x2"), a.number("z2")));
-                case "circle" -> Marker.circle(Point.of(a.number("x"), a.number("z")), a.number("radius"));
+                case "circle" -> {
+                    double radius = a.number("radius");
+                    double max = s.config().getDouble("markers.max-radius", 100_000, 1, 30_000_000);
+                    if (!(radius >= 1) || radius > max) throw ToolError.invalid("'radius' must be between 1 and " + max + " (got " + radius + ")");
+                    yield Marker.circle(Point.of(a.number("x"), a.number("z")), radius);
+                }
                 case "polygon" -> {
+                    int maxPoints = s.config().getInt("markers.max-polygon-points", 500, 3, 10_000);
+                    if (a.list("points").size() > maxPoints) throw ToolError.invalid("A polygon has at most " + maxPoints + " points");
                     List<Point> pts = new ArrayList<>();
                     for (Object o : a.list("points")) {
                         List<?> xy = (List<?>) o;
@@ -192,7 +246,12 @@ public final class SquaremapModule implements Addon {
                 default -> throw new IllegalStateException();
             };
             MarkerOptions.Builder o = MarkerOptions.builder();
-            if (a.has("tooltip")) o.hoverTooltip(escape(a.string("tooltip")));
+            if (a.has("tooltip")) {
+                String tooltip = a.string("tooltip");
+                int max = s.config().getInt("markers.max-tooltip-length", 300, 1, 10_000);
+                if (tooltip.length() > max) throw ToolError.invalid("'tooltip' is longer than " + max + " characters");
+                o.hoverTooltip(escape(tooltip));
+            }
             if (a.has("color")) {
                 try {
                     Color c = Color.decode(a.string("color"));

@@ -1,0 +1,13 @@
+# MMCP-RealisticSeasons settings (plugins/MMCP-RealisticSeasons/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# Limits for realisticseasons_edit temperature_effect (a temporary change to a player's temperature).
+temperature-effect:
+  # Largest change either way, in degrees. 1 to 1000.
+  max-degrees: 100
+  # Longest effect, in seconds. 1 to 604800 (7 days).
+  max-seconds: 86400

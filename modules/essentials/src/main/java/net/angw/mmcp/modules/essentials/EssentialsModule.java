@@ -3,6 +3,7 @@ package net.angw.mmcp.modules.essentials;
 import com.earth2me.essentials.IEssentials;
 import com.earth2me.essentials.User;
 import com.earth2me.essentials.spawn.IEssentialsSpawn;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -106,7 +107,7 @@ public final class EssentialsModule implements Addon {
                                 - warps: warp names; warp {name}: its location
                                 - kits: kit names; kit {name}: its items and delay
                                 - mail {player}: messages (untrusted)
-                                - spawn {group?}: EssentialsSpawn spawn point (default group "default")
+                                - spawn {group?}: EssentialsSpawn spawn point (default group "default" unless the server set another)
                                 - jails: jail names
                                 Nicknames, mute reasons and mail are player-written (untrusted).""")
                         .schema(Schema.object()
@@ -122,7 +123,7 @@ public final class EssentialsModule implements Addon {
                                 Change EssentialsX data. Actions:
                                 - set_home {player, name, location}; del_home {player, name} (returns the removed location)
                                 - set_warp {name, location}; del_warp {name} (returns the removed location)
-                                - send_mail {player, message}: mail from "MMCP"
+                                - send_mail {player, message}: mail from "MMCP" (or the sender name the server set)
                                 - set_spawn {location, group?}: EssentialsSpawn spawn point
                                 location = {x, y, z, world?, yaw?, pitch?}.""")
                         .schema(Schema.object()
@@ -130,7 +131,7 @@ public final class EssentialsModule implements Addon {
                                 .prop("player", Schema.string("Player name or UUID"))
                                 .prop("name", Schema.string("Home or warp name"))
                                 .prop("location", loc)
-                                .prop("message", Schema.string(null).maxLength(500))
+                                .prop("message", Schema.string("Mail text (the server sets the max length, 500 by default)"))
                                 .prop("group", Schema.string(null)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
@@ -210,7 +211,7 @@ public final class EssentialsModule implements Addon {
                     m.put("mail", list);
                 }
                 case "spawn" -> {
-                    String g = a.optString("group", "default");
+                    String g = a.optString("group", defaultGroup());
                     Location l = spawnPlugin().getSpawn(g);
                     m.put("group", g);
                     m.put("spawn", l == null ? null : Values.posWithRotation(l));
@@ -284,11 +285,13 @@ public final class EssentialsModule implements Addon {
                     case "send_mail" -> {
                         User u = user(a.string("player"));
                         String msg = a.nonBlank("message");
-                        u.sendMail(MMCP_SENDER, msg);
+                        int max = s.config().getInt("mail.max-length", 500, 1, 10_000);
+                        if (msg.length() > max) throw ToolError.invalid("'message' is longer than " + max + " characters");
+                        u.sendMail(sender(), msg);
                         m.put("to", u.getName());
                     }
                     case "set_spawn" -> {
-                        String g = a.optString("group", "default");
+                        String g = a.optString("group", defaultGroup());
                         Location l = location(a);
                         spawnPlugin().setSpawn(l, g);
                         m.put("group", g);
@@ -305,17 +308,26 @@ public final class EssentialsModule implements Addon {
         }));
     }
 
-    private static final MailSender MMCP_SENDER = new MailSender() {
-        private final UUID id = UUID.nameUUIDFromBytes("MMCP".getBytes());
+    private String defaultGroup() {
+        String g = s.config().getString("spawn.default-group", "default");
+        return g.isEmpty() ? "default" : g;
+    }
 
-        @Override
-        public String getName() {
-            return "MMCP";
-        }
+    /** The mail sender, named by mail.sender-name (read per call, so /mmcp reload applies). */
+    private MailSender sender() {
+        String configured = s.config().getString("mail.sender-name", "MMCP");
+        String name = configured.isEmpty() ? "MMCP" : configured;
+        UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
+        return new MailSender() {
+            @Override
+            public String getName() {
+                return name;
+            }
 
-        @Override
-        public UUID getUUID() {
-            return id;
-        }
-    };
+            @Override
+            public UUID getUUID() {
+                return id;
+            }
+        };
+    }
 }

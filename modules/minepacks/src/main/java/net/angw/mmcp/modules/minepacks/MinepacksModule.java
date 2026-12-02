@@ -69,7 +69,7 @@ public final class MinepacksModule implements Addon {
             }, false);
             return null;
         });
-        Backpack b = f.get(10, TimeUnit.SECONDS);
+        Backpack b = f.get(s.config().getLong("timeouts.load-ms", 10_000, 1_000, 120_000), TimeUnit.MILLISECONDS);
         if (b == null) throw ToolError.notFound(op.getName() + " has no backpack");
         return b;
     }

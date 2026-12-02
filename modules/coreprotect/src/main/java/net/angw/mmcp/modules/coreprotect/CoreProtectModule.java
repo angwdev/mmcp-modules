@@ -48,6 +48,8 @@ public final class CoreProtectModule implements Addon, BlockLogger {
     private static final List<String> QUERY = List.of("block", "container", "item", "chat", "command", "sign", "session", "username");
     private static final int MAX_TIME = 30 * 24 * 3600;
     private static final int MAX_RADIUS = 100;
+    /** Upper bound of every configurable time (10 years, in seconds). */
+    private static final int TIME_CAP = 10 * 365 * 24 * 3600;
 
     private AddonServices s;
     private volatile CoreProtectAPI api;
@@ -129,7 +131,7 @@ public final class CoreProtectModule implements Addon, BlockLogger {
     private static Schema.ObjectSchema filters(Schema.ObjectSchema o) {
         return o.prop("world", Values.worldArg())
                 .prop("x", Schema.integer(null)).prop("y", Schema.integer(null)).prop("z", Schema.integer(null))
-                .prop("radius", Schema.integer("Blocks around x/y/z (max 100; 0 = that exact block)").range(0, MAX_RADIUS))
+                .prop("radius", Schema.integer("Blocks around x/y/z (0 = that exact block; the server sets the max, 100 by default)").min(0))
                 .prop("users", Schema.array(Schema.string(null), "Only these users (#tnt, #fire, #mmcp... are non-player actors)"))
                 .prop("exclude_users", Schema.array(Schema.string(null), null))
                 .prop("blocks", Schema.array(Schema.string(null), "Only these block/item types"))
@@ -153,11 +155,11 @@ public final class CoreProtectModule implements Addon, BlockLogger {
                                 Paged with limit/page; newest first. Non-player actors start with '#' (e.g. #mmcp = MMCP's own edits).""")
                         .schema(filters(Schema.object()
                                 .req("action", Schema.enumOf("Lookup type", QUERY))
-                                .prop("time_seconds", Schema.integer("How far back (default 86400, max 30 days)").range(1, MAX_TIME))
+                                .prop("time_seconds", Schema.integer("How far back (the server sets the default and max: 86400 and 30 days unless changed)").min(1))
                                 .prop("block_actions", Schema.array(Schema.enumOf(null, "break", "place", "interaction"), null))
                                 .prop("item_actions", Schema.array(Schema.string(null), null))
                                 .prop("text_starts", Schema.array(Schema.string(null), "chat/command: text prefixes (≥3 chars)"))
-                                .prop("limit", Schema.integer("Rows per page (default 50)").range(1, 500))
+                                .prop("limit", Schema.integer("Rows per page (the server sets the default and max: 50 and 500 unless changed)").min(1))
                                 .prop("page", Schema.integer("Page, 1-based").min(1))))
                         .effect(Effect.READ)
                         .handler(this::query),
@@ -167,25 +169,40 @@ public final class CoreProtectModule implements Addon, BlockLogger {
                                 Rolls back (or restores) logged changes in a radius around x/y/z within time_seconds, optionally \
                                 only for certain users or block types. DESTRUCTIVE, two-step: the first call previews how many \
                                 logged block changes match and by whom; the second (with confirm_token) runs it. Radius is \
-                                required (max 100) — never server-wide.""")
+                                required (the server sets the max, 100 by default) — never server-wide.""")
                         .schema(s.withConfirm(filters(Schema.object()
                                 .req("mode", Schema.enumOf("rollback undoes changes; restore re-applies rolled-back ones", "rollback", "restore"))
-                                .req("time_seconds", Schema.integer(null).range(1, MAX_TIME)))
+                                .req("time_seconds", Schema.integer(null).min(1)))
                                 .required("x", "y", "z", "radius")))
                         .effect(Effect.DESTRUCTIVE)
                         .longRunning()
                         .handler(s.twoStep("coreprotect_rollback", this::rollbackPreview, this::rollback)));
     }
 
+    // Settings are read on every call, so /mmcp reload applies them.
+
+    private int maxTime() {
+        return s.config().getInt("limits.max-time-seconds", MAX_TIME, 60, TIME_CAP);
+    }
+
+    private int maxRadius() {
+        return s.config().getInt("limits.max-radius", MAX_RADIUS, 1, 10_000);
+    }
+
+    private long lookupTimeoutMs() {
+        return s.config().getLong("lookup.timeout-ms", 30_000, 1_000, 600_000);
+    }
+
     private LookupOptions.Builder options(Args a, boolean needLocation) throws Exception {
         LookupOptions.Builder b = LookupOptions.builder();
-        b.time(a.intIn("time_seconds", 86400, 1, MAX_TIME));
+        int maxTime = maxTime();
+        b.time(a.intIn("time_seconds", Math.min(s.config().getInt("lookup.default-time-seconds", 86400, 1, TIME_CAP), maxTime), 1, maxTime));
         if (a.has("x")) {
             Location loc = s.sync(() -> {
                 World w = s.world(a.optString("world", null));
                 return new Location(w, a.integer("x"), a.integer("y"), a.integer("z"));
             });
-            int r = a.intIn("radius", 0, 0, MAX_RADIUS);
+            int r = a.intIn("radius", 0, 0, maxRadius());
             if (r > 0) b.radius(loc, r);
             else b.location(loc);
         } else if (needLocation) {
@@ -197,7 +214,8 @@ public final class CoreProtectModule implements Addon, BlockLogger {
         if (!ex.isEmpty()) b.excludeUsers(ex);
         if (a.has("blocks")) b.includeMaterials(materials(a.stringList("blocks")));
         if (a.has("exclude_blocks")) b.excludeMaterials(materials(a.stringList("exclude_blocks")));
-        int limit = a.intIn("limit", 50, 1, 500);
+        int maxPage = s.config().getInt("lookup.max-page-size", 500, 1, 10_000);
+        int limit = a.intIn("limit", Math.min(s.config().getInt("lookup.default-page-size", 50, 1, 10_000), maxPage), 1, maxPage);
         int page = Math.max(1, a.optInt("page", 1));
         b.limit((page - 1) * limit, limit);
         return b;
@@ -264,7 +282,7 @@ public final class CoreProtectModule implements Addon, BlockLogger {
                 yield co.usernameLookup(b.build());
             }
             default -> throw new IllegalStateException();
-        }, 30_000);
+        }, lookupTimeoutMs());
         if (result == null) {
             throw new ToolError(ErrorCode.PLUGIN_UNAVAILABLE, "CoreProtect could not run the lookup (API disabled or busy).");
         }
@@ -337,9 +355,10 @@ public final class CoreProtectModule implements Addon, BlockLogger {
     private Map<String, Object> rollbackPreview(Args a, CallContext ctx) throws Exception {
         CoreProtectAPI co = api();
         LookupOptions.Builder b = options(a, true);
-        b.limit(0, 5000);
+        int previewRows = s.config().getInt("rollback.preview-rows", 5000, 100, 1_000_000);
+        b.limit(0, previewRows);
         b.blockActions(List.of(BlockAction.BREAK, BlockAction.PLACE));
-        List<BlockResult> rows = s.async(() -> co.blockLookup(b.build()), 30_000);
+        List<BlockResult> rows = s.async(() -> co.blockLookup(b.build()), lookupTimeoutMs());
         if (rows == null) throw new ToolError(ErrorCode.PLUGIN_UNAVAILABLE, "CoreProtect could not run the preview lookup.");
         Map<String, Integer> byUser = new LinkedHashMap<>();
         int pending = 0;
@@ -354,7 +373,7 @@ public final class CoreProtectModule implements Addon, BlockLogger {
         m.put("center", Map.of("x", a.integer("x"), "y", a.integer("y"), "z", a.integer("z")));
         m.put("radius", a.integer("radius"));
         m.put("time_seconds", a.integer("time_seconds"));
-        m.put("block_changes_affected", pending + (rows.size() >= 5000 ? "+" : ""));
+        m.put("block_changes_affected", pending + (rows.size() >= previewRows ? "+" : ""));
         m.put("by_user", byUser);
         return m;
     }
@@ -362,8 +381,8 @@ public final class CoreProtectModule implements Addon, BlockLogger {
     private ToolResult rollback(Args a, CallContext ctx) throws Exception {
         CoreProtectAPI co = api();
         boolean restore = a.string("mode").equals("restore");
-        int time = a.intIn("time_seconds", 3600, 1, MAX_TIME);
-        int radius = a.intIn("radius", 10, 1, MAX_RADIUS);
+        int time = a.intIn("time_seconds", 3600, 1, maxTime());
+        int radius = a.intIn("radius", 10, 1, maxRadius());
         Location loc = s.sync(() -> new Location(s.world(a.optString("world", null)), a.integer("x"), a.integer("y"), a.integer("z")));
         List<String> users = a.stringList("users");
         List<String> ex = a.stringList("exclude_users");
@@ -374,7 +393,8 @@ public final class CoreProtectModule implements Addon, BlockLogger {
                 ? co.performRestore(time, users.isEmpty() ? null : users, ex.isEmpty() ? null : ex,
                         blocks.isEmpty() ? null : blocks, exBlocks.isEmpty() ? null : exBlocks, null, radius, loc)
                 : co.performRollback(time, users.isEmpty() ? null : users, ex.isEmpty() ? null : ex,
-                        blocks.isEmpty() ? null : blocks, exBlocks.isEmpty() ? null : exBlocks, null, radius, loc), 120_000);
+                        blocks.isEmpty() ? null : blocks, exBlocks.isEmpty() ? null : exBlocks, null, radius, loc),
+                s.config().getLong("rollback.timeout-ms", 120_000, 1_000, 3_600_000));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("mode", restore ? "restore" : "rollback");
         m.put("changes", res == null ? 0 : res.size());

@@ -20,7 +20,7 @@ final class Checks {
     }
 
     /**
-     * An id for a new item: the file name {@code items/mmcp/<id>.yml}. ExecutableItems finds an item by file name in
+     * An id for a new item: the file name {@code items/<folder>/<id>.yml} (folder: {@code items.folder}, default mmcp). ExecutableItems finds an item by file name in
      * every folder under {@code items/} and splits names on the regex {@code .yml}, so "yml" anywhere in the id would
      * break the lookup.
      */

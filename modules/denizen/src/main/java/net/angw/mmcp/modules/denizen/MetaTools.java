@@ -1,6 +1,5 @@
 package net.angw.mmcp.modules.denizen;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,13 +46,14 @@ final class MetaTools {
                         switches they accept, context tags and determinations.
                         - mechanism {query: 'PlayerTag.health' or 'health'}; object {query: PlayerTag, player or a prefix}; \
                         language {query: 'script containers'}; action {query: 'on click'} (assignment scripts).
-                        - search {query, type?, limit?}: name-first search over everything.
+                        - search {query, type?, limit?}: name-first search over everything (limit default 10, at most 50 by \
+                        default).
                         Each result has a uri for the full page (resources/read or docs_get).""")
                 .schema(Schema.object()
                         .req("action", Schema.enumOf("What to look up", ACTIONS))
                         .req("query", Schema.string("Name, tag, event line or search text").maxLength(300))
                         .prop("type", Schema.enumOf("search: only this meta type", TYPES))
-                        .prop("limit", Schema.integer("search: results (default 10)").range(1, 50)))
+                        .prop("limit", Schema.integer("search: results (default 10)").min(1)))
                 .effect(Effect.READ)
                 .handler((a, ctx) -> ToolResult.of(lookup(a)));
     }
@@ -63,6 +63,7 @@ final class MetaTools {
         String q = a.nonBlank("query");
         Meta m = host.meta();
         MetaPages p = pages();
+        Settings cfg = host.cfg;
         Map<String, Object> out = new LinkedHashMap<>();
         switch (action) {
             case "command" -> {
@@ -70,7 +71,7 @@ final class MetaTools {
                 if (e == null) throw notFound("command", q, MetaEntry.COMMAND);
                 out.put("command", full(e, p));
             }
-            case "tag" -> tag(q, m, p, out);
+            case "tag" -> tag(q, m, p, out, cfg.metaTagsNamed());
             case "event" -> {
                 List<Meta.EventMatch> ms = m.matchEvent(q);
                 if (ms.isEmpty()) throw notFound("event matching", q, MetaEntry.EVENT);
@@ -78,7 +79,7 @@ final class MetaTools {
                 out.put("matched", full);
                 if (!full) out.put("note", "No documented event matches the whole line; these match its start (incomplete line?).");
                 List<Object> list = new ArrayList<>();
-                for (Meta.EventMatch em : ms.subList(0, Math.min(5, ms.size()))) {
+                for (Meta.EventMatch em : ms.subList(0, Math.min(cfg.metaEventMatches(), ms.size()))) {
                     Map<String, Object> x = new LinkedHashMap<>();
                     x.put("event", em.event().name);
                     x.put("matched_form", em.format());
@@ -93,9 +94,10 @@ final class MetaTools {
                 List<MetaEntry> ms = m.mechanisms(q);
                 if (ms.isEmpty()) throw notFound("mechanism", q, MetaEntry.MECHANISM);
                 List<Object> list = new ArrayList<>();
-                for (MetaEntry e : ms.subList(0, Math.min(10, ms.size()))) list.add(full(e, p));
+                int max = cfg.metaMechanisms();
+                for (MetaEntry e : ms.subList(0, Math.min(max, ms.size()))) list.add(full(e, p));
                 out.put("mechanisms", list);
-                if (ms.size() > 10) out.put("more", ms.size() - 10);
+                if (ms.size() > max) out.put("more", ms.size() - max);
             }
             case "object" -> {
                 MetaEntry e = m.objectType(q);
@@ -119,7 +121,7 @@ final class MetaTools {
             case "search" -> {
                 String type = a.has("type") ? a.action("type", TYPES) : null;
                 if ("object".equals(type)) type = MetaEntry.OBJECT;
-                List<Meta.Hit> hits = m.search(q, type, a.intIn("limit", 10, 1, 50));
+                List<Meta.Hit> hits = m.search(q, type, a.intIn("limit", cfg.metaSearchDefaultLimit(), 1, cfg.metaSearchMaxLimit()));
                 List<Object> list = new ArrayList<>();
                 for (Meta.Hit h : hits) list.add(brief(h.entry(), p));
                 out.put("results", list);
@@ -132,14 +134,14 @@ final class MetaTools {
         return out;
     }
 
-    private void tag(String q, Meta m, MetaPages p, Map<String, Object> out) {
+    private void tag(String q, Meta m, MetaPages p, Map<String, Object> out, int maxNamed) {
         String t = q.strip();
         if (t.startsWith("<") && t.endsWith(">")) t = t.substring(1, t.length() - 1);
         if (!t.contains(".") && !t.contains("[") && m.tag(t) == null && !m.isTagBase(t.toLowerCase(Locale.ROOT))) {
             List<MetaEntry> named = m.tagsNamed(t);
             if (named.isEmpty()) throw notFound("tag", q, MetaEntry.TAG);
             List<Object> list = new ArrayList<>();
-            for (MetaEntry e : named.subList(0, Math.min(25, named.size()))) list.add(brief(e, p));
+            for (MetaEntry e : named.subList(0, Math.min(maxNamed, named.size()))) list.add(brief(e, p));
             out.put("tags_named_" + t.toLowerCase(Locale.ROOT), list);
             return;
         }
@@ -256,17 +258,17 @@ final class MetaTools {
                         argument counts, unknown tag bases and parts, event lines and switches, assignment actions, mechanism \
                         names, undefined <[definitions]>, script names already used by another loaded file, run/inject targets. \
                         Returns line-numbered findings: error (Denizen will refuse or misread it), warning (very likely a \
-                        mistake), minor (style). ok=true means no errors. At most 200 findings are listed, the most severe \
-                        first chosen; 'truncated' counts the rest. Pass path (as for denizen_script) when the text will \
+                        mistake), minor (style). ok=true means no errors. At most 200 findings are listed by default, the \
+                        most severe first chosen; 'truncated' counts the rest. Pass path (as for denizen_script) when the text will \
                         replace that file, so its own scripts are not reported as duplicates.""")
                 .schema(Schema.object()
-                        .req("content", Schema.string("The script text").maxLength(ScriptFiles.MAX_BYTES))
+                        .req("content", Schema.string("The script text (at most 256 KB by default)"))
                         .prop("path", Schema.string("File under plugins/Denizen/scripts/mmcp/ this text is for, e.g. shop/greeter.dsc").maxLength(200))
                         .prop("include_minor", Schema.bool("Also list minor (style) findings; default true")))
                 .effect(Effect.READ)
                 .handler((a, ctx) -> {
                     String content = a.string("content");
-                    if (content.getBytes(StandardCharsets.UTF_8).length > ScriptFiles.MAX_BYTES) throw ToolError.invalid("content is over 256 KB");
+                    ScriptFiles.checkSize(content, host.cfg.scriptMaxBytes());
                     String own = null;
                     if (a.has("path")) own = ScriptFiles.resolve(DenizenHost.mmcpFolder(), a.string("path")).toFile().getCanonicalPath();
                     ScriptChecker.Result r = host.checker(own).check(content);

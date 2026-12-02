@@ -1,0 +1,30 @@
+# MMCP-WorldEdit settings (plugins/MMCP-WorldEdit/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+limits:
+  # Most blocks one edit, paste or schematic save may change or copy, as a multiple of MMCP's
+  # block fill limit (MMCP's config). 1 to 64.
+  max-blocks-multiplier: 8
+
+history:
+  # How many of MMCP's own recent edits are kept so worldedit_apply action=undo can revert them.
+  # The oldest is dropped first. 1 to 100.
+  size: 10
+
+timeouts:
+  # How long to wait for an edit under FastAsyncWorldEdit (it runs off the server thread), in
+  # milliseconds. 1000 to 600000. An edit that takes longer keeps running and can still be undone.
+  fawe-ms: 120000
+  # How long to wait for an edit under stock WorldEdit (it runs on the server thread), in
+  # milliseconds. 1000 to 600000.
+  worldedit-ms: 60000
+
+guard:
+  # Patterns (set, replace) that contain any of these words are refused; they need ADMIN.
+  # Not case-sensitive. command_block also covers chain_ and repeating_command_block.
+  blocked-pattern-words:
+    - command_block

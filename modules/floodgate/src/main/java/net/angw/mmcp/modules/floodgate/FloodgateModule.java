@@ -84,13 +84,13 @@ public final class FloodgateModule implements Addon {
                         .handler(this::query),
                 ToolDef.builder("floodgate_edit")
                         .title("Bedrock: send form")
-                        .description("Shows a Bedrock player a simple form (title, text, up to 8 buttons). The choice arrives later as an event of type floodgate.form_response (events_poll / events_wait) with the form_id returned here.")
+                        .description("Shows a Bedrock player a simple form (title, text, buttons: up to 8 unless the server set another limit). The choice arrives later as an event of type floodgate.form_response (events_poll / events_wait) with the form_id returned here.")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "send_form"))
                                 .req("player", Schema.string(null))
-                                .req("title", Schema.string(null).maxLength(100))
-                                .prop("content", Schema.string(null).maxLength(1000))
-                                .req("buttons", Schema.array(Schema.string(null).maxLength(60), null).minItems(1).maxItems(8)))
+                                .req("title", Schema.string("Max 100 characters by default"))
+                                .prop("content", Schema.string("Max 1000 characters by default"))
+                                .req("buttons", Schema.array(Schema.string(null), "Button labels, max 60 characters each by default").minItems(1)))
                         .effect(Effect.WRITE)
                         .handler(this::form));
     }
@@ -121,10 +121,21 @@ public final class FloodgateModule implements Addon {
         }));
     }
 
+    private static void maxLength(String arg, String value, int max) {
+        if (value.length() > max) throw ToolError.invalid(arg + " is longer than " + max + " characters");
+    }
+
     private ToolResult form(Args a, CallContext ctx) throws Exception {
         List<String> buttons = a.stringList("buttons");
         String title = a.string("title");
         String content = a.optString("content", "");
+        // Limits are read per call, so /mmcp reload applies them.
+        int maxButtons = s.config().getInt("forms.max-buttons", 8, 1, 64);
+        if (buttons.isEmpty() || buttons.size() > maxButtons) throw ToolError.invalid("A form has 1 to " + maxButtons + " buttons (got " + buttons.size() + ")");
+        maxLength("'title'", title, s.config().getInt("forms.max-title-length", 100, 1, 1000));
+        maxLength("'content'", content, s.config().getInt("forms.max-content-length", 1000, 1, 10_000));
+        int maxButton = s.config().getInt("forms.max-button-length", 60, 1, 1000);
+        for (String bt : buttons) maxLength("A button label", bt, maxButton);
         return ToolResult.of(s.sync(() -> {
             Player p = s.onlinePlayer(a.string("player"));
             FloodgateApi api = FloodgateApi.getInstance();

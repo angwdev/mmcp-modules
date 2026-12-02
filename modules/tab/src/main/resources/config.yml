@@ -1,0 +1,13 @@
+# MMCP-TAB settings (plugins/MMCP-TAB/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# Text limits for tab_edit, in characters (before TAB replaces colors and placeholders).
+limits:
+  # Longest header or footer. 1 to 10000.
+  max-header-footer-length: 1000
+  # Longest prefix, name or suffix (tab list and name tag). 1 to 10000.
+  max-name-part-length: 256

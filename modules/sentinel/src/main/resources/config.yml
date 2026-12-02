@@ -1,0 +1,23 @@
+# MMCP-Sentinel configuration (plugins/MMCP-Sentinel/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default. A number
+# outside its range is moved to the nearest end of the range.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# The highest values sentinel_edit action=stats may set on a guard NPC. A call above one is refused.
+stats:
+  # Highest health, in half-hearts (20 = a player's health). Paper also caps it (spigot.yml
+  # settings.attribute.maxHealth.max). 1-1000000.
+  max-health: 2048
+  # Highest damage per hit, in half-hearts (-1, automatic, is always allowed). 0-1000000.
+  max-damage: 1000
+  # Largest range at which the guard sees and attacks targets, in blocks. 1-1000.
+  max-range: 200
+  # Longest time between attacks, in ticks (20 ticks = 1 second). 1-72000.
+  max-attack-rate-ticks: 2000
+  # Longest respawn delay after death, in seconds (-1, never respawn, is always allowed). 1-31536000.
+  max-respawn-seconds: 86400
+  # Highest movement speed (1 = normal). 0-100.
+  max-speed: 10

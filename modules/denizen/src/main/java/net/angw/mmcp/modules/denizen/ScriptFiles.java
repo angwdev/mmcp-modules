@@ -1,6 +1,7 @@
 package net.angw.mmcp.modules.denizen;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -20,9 +21,29 @@ final class ScriptFiles {
     static final String FOLDER = "mmcp";
     private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-]{1,48}");
     private static final Pattern FILE = Pattern.compile("[A-Za-z0-9_-]{1,48}\\.dsc");
-    static final int MAX_BYTES = 256 * 1024;
+    /** Default of scripts.max-bytes in the module's config.yml. */
+    static final int DEFAULT_MAX_BYTES = 256 * 1024;
 
     private ScriptFiles() {}
+
+    /** INVALID_ARGUMENT when {@code content} is over {@code maxBytes} in UTF-8 (scripts.max-bytes). */
+    static void checkSize(String content, int maxBytes) {
+        if (content.getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+            throw ToolError.invalid("content is over " + size(maxBytes) + " (scripts.max-bytes in the module's config.yml)");
+        }
+    }
+
+    /** A byte count for a message: "256 KB", "1.5 MB", "900 bytes". */
+    static String size(long bytes) {
+        if (bytes < 1024) return bytes + " bytes";
+        if (bytes < 1024 * 1024) return trim(bytes / 1024d) + " KB";
+        return trim(bytes / (1024d * 1024)) + " MB";
+    }
+
+    private static String trim(double d) {
+        double r = Math.round(d * 10) / 10d;
+        return r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r);
+    }
 
     /** Normalises {@code path} ({@code shop/greeter.dsc}; a leading {@code mmcp/} is accepted) or throws INVALID_ARGUMENT. */
     static String normalize(String path) {

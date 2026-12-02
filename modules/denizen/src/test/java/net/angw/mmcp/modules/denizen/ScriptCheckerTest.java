@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -187,6 +188,21 @@ class ScriptCheckerTest {
     }
 
     @Test
+    void limitsComeFromTheCaller() {
+        StringBuilder b = new StringBuilder("many_findings_task:\n    type: task\n    script:\n");
+        for (int i = 0; i < 30; i++) b.append("    - narrate \u00A7chello\n");
+        b.append("    - narratt x\n");
+        b.append("    - narrate \"<player.flag[<player.flag[<player.flag[<player.name>]>]>]>\"\n");
+        ScriptChecker c = new ScriptChecker(meta, Set.of(), Set.of(), Set.of(), new ScriptChecker.Limits(10, 2));
+        ScriptChecker.Result r = c.check(b.toString());
+        assertEquals(10, r.findings().size());
+        assertEquals(r.errors() + r.warnings() + r.minor() - 10, r.truncated());
+        assertTrue(r.findings().stream().anyMatch(f -> f.severity().equals(Finding.ERROR)), "the error survives the cut");
+        assertTrue(r.findings().stream().anyMatch(f -> f.code().equals("tag_too_deep")), r.findings().toString());
+        assertThrows(IllegalArgumentException.class, () -> new ScriptChecker.Limits(0, 32));
+    }
+
+    @Test
     void onlyPartsThatAreAlwaysDeprecatedAreFlagged() {
         // ElementTag.type and others are deprecated, but .type, .uuid, .time and .color are live tags of other objects.
         for (String live : List.of("type", "uuid", "time", "color", "duration", "script", "find", "random")) {
@@ -234,7 +250,7 @@ class ScriptCheckerTest {
      */
     @Test
     void guideSamplesHaveNoErrors() throws IOException {
-        Path guide = Path.of(System.getProperty("mmcp.denizen.meta")).getParent().getParent().getParent().getParent().getParent().getParent()
+        Path guide = Path.of(System.getProperty("mmcp.denizen.meta")).getParent().getParent().getParent().getParent().getParent()
                 .resolve("denizen-src/guide/source/guides");
         assumeTrue(Files.isDirectory(guide), "guide sources not unpacked");
         Pattern block = Pattern.compile("```dscript_green\\n(.*?)```", Pattern.DOTALL);

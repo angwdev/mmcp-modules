@@ -1,0 +1,12 @@
+# MMCP-DecentHolograms settings (plugins/MMCP-DecentHolograms/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+lines:
+  # Most lines decentholograms_edit may write to one hologram page (create, set_lines). 1 to 1000.
+  max-lines: 32
+  # Longest single line, in characters. 1 to 10000.
+  max-length: 512

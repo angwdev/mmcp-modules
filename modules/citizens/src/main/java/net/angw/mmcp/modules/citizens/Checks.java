@@ -116,13 +116,17 @@ final class Checks {
 
     record LevelsPrice(int levels) implements Price {}
 
-    static final int MAX_ITEM_AMOUNT = 64 * 9;
-    static final double MAX_MONEY = 1_000_000_000d;
-    static final int MAX_LEVELS = 10_000;
+    /**
+     * The most a shop price may hold: entries per cost or result list, items per item entry, money and XP levels
+     * (shops.* in the module's config.yml).
+     */
+    record PriceLimits(int maxEntries, int maxItemAmount, double maxMoney, int maxLevels) {
+        static final PriceLimits DEFAULTS = new PriceLimits(8, 64 * 9, 1_000_000_000d, 10_000);
+    }
 
     /** Parses a cost or result list: each entry has exactly one of item (+amount), money or levels (XP levels). */
-    static List<Price> prices(String field, List<Args> entries) {
-        if (entries.size() > 8) throw ToolError.invalid("'" + field + "' has more than 8 entries");
+    static List<Price> prices(String field, List<Args> entries, PriceLimits limits) {
+        if (entries.size() > limits.maxEntries()) throw ToolError.invalid("'" + field + "' has more than " + limits.maxEntries() + " entries");
         List<Price> out = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             Args e = entries.get(i);
@@ -132,26 +136,40 @@ final class Checks {
             if (e.has("item")) {
                 String item = e.nonBlank("item");
                 int amount = e.optInt("amount", 1);
-                if (amount < 1 || amount > MAX_ITEM_AMOUNT) {
-                    throw ToolError.invalid(where + ".amount must be between 1 and " + MAX_ITEM_AMOUNT);
+                if (amount < 1 || amount > limits.maxItemAmount()) {
+                    throw ToolError.invalid(where + ".amount must be between 1 and " + limits.maxItemAmount());
                 }
                 out.add(new ItemPrice(item, amount));
             } else if (e.has("money")) {
                 if (e.has("amount")) throw ToolError.invalid(where + ": 'amount' goes with item only; put the sum in money");
                 // Rounded to cents first: 0.001 would pass "above 0" and then be stored as 0.
                 double m = Math.round(e.number("money") * 100) / 100d;
-                if (!(m > 0) || m > MAX_MONEY) {
-                    throw ToolError.invalid(where + ".money must be at least 0.01 and at most " + (long) MAX_MONEY);
+                if (!(m > 0) || m > limits.maxMoney()) {
+                    throw ToolError.invalid(where + ".money must be at least 0.01 and at most " + num(limits.maxMoney()));
                 }
                 out.add(new MoneyPrice(m));
             } else {
                 if (e.has("amount")) throw ToolError.invalid(where + ": 'amount' goes with item only; put the count in levels");
                 int lv = e.integer("levels");
-                if (lv < 1 || lv > MAX_LEVELS) throw ToolError.invalid(where + ".levels must be between 1 and " + MAX_LEVELS);
+                if (lv < 1 || lv > limits.maxLevels()) throw ToolError.invalid(where + ".levels must be between 1 and " + limits.maxLevels());
                 out.add(new LevelsPrice(lv));
             }
         }
         return out;
+    }
+
+    /** {@code name}'s number, or {@code def} when it is absent; INVALID_ARGUMENT outside {@code [min, max]}. */
+    static double numberIn(Args a, String name, double def, double min, double max) {
+        double v = a.optDouble(name, def);
+        if (!(v >= min && v <= max)) {
+            throw ToolError.invalid("'" + name + "' must be between " + num(min) + " and " + num(max) + " (got " + num(v) + ")");
+        }
+        return v;
+    }
+
+    /** A limit for a message: whole numbers without a decimal point. */
+    static String num(double d) {
+        return d == Math.rint(d) && Math.abs(d) < 1e15 ? String.valueOf((long) d) : String.valueOf(d);
     }
 
     /** A Citizens trader (villager trade screen) shows only item costs, at most two stacks. */
@@ -232,11 +250,11 @@ final class Checks {
     }
 
     /** A click command line as Citizens stores it: no leading slash; Citizens fills in <p> and other placeholders. */
-    static String commandLine(String s) {
+    static String commandLine(String s, int maxLength) {
         String line = s == null ? "" : s.trim();
         while (line.startsWith("/")) line = line.substring(1).trim();
         if (line.isEmpty()) throw ToolError.invalid("'command' must not be blank");
-        if (line.length() > 512) throw ToolError.invalid("'command' is longer than 512 characters");
+        if (line.length() > maxLength) throw ToolError.invalid("'command' is longer than " + maxLength + " characters");
         return line;
     }
 

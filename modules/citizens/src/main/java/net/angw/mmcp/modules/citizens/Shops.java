@@ -40,7 +40,6 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 final class Shops {
     static final List<String> ACTIONS = List.of("get", "set", "set_item", "remove_item", "remove_page", "clear");
     static final List<String> TYPES = List.of("default", "chest_1x9", "chest_2x9", "chest_3x9", "chest_4x9", "trader");
-    private static final int MAX_PAGES = 10;
 
     private final Npcs npcs;
 
@@ -51,7 +50,7 @@ final class Shops {
     ToolDef tool() {
         Schema.ObjectSchema price = Schema.object()
                 .prop("item", Schema.string("Item, e.g. minecraft:bread or minecraft:diamond_sword[enchantments={sharpness:2}]").maxLength(512))
-                .prop("amount", Schema.integer("Item count (default 1, at most " + Checks.MAX_ITEM_AMOUNT + ")"))
+                .prop("amount", Schema.integer("Item count (default 1, at most " + Checks.PriceLimits.DEFAULTS.maxItemAmount() + " by default)"))
                 .prop("money", Schema.number("Vault money (needs an economy plugin)"))
                 .prop("levels", Schema.integer("XP levels"));
         return ToolDef.builder("npc_shop")
@@ -70,24 +69,25 @@ final class Shops {
                         [{money: 10}].
                         - remove_item {id, page, slot}; remove_page {id, page}; clear {id} (all pages).
                         Every change is backed up first (npc_restore undoes it) and saved at once. Command and permission \
-                        rewards cannot be made here.""")
+                        rewards cannot be made here. Limits (pages, price entries, amounts, text lengths) are set in the \
+                        module's config.yml; the error names the current one.""")
                 .schema(Schema.object()
                         .req("action", Schema.enumOf("Action", ACTIONS))
                         .req("id", Schema.integer("NPC id"))
                         .prop("type", Schema.enumOf("Shop type", TYPES))
-                        .prop("title", Schema.string("Inventory title").maxLength(64))
+                        .prop("title", Schema.string("Inventory title"))
                         .prop("view_permission", Schema.string("Permission needed to open the shop; empty string removes it").maxLength(128))
                         .prop("open_on_right_click", Schema.bool("Open this shop when a player right-clicks the NPC (the first set_item turns it on)"))
-                        .prop("page", Schema.integer("Page, from 0").range(0, MAX_PAGES - 1))
+                        .prop("page", Schema.integer("Page, from 0 (10 pages by default)").min(0))
                         .prop("slot", Schema.integer("Slot in the page, from 0 (row by row)").range(0, 44))
                         .prop("display", Schema.string("Item shown in the slot").maxLength(512))
                         .prop("amount", Schema.integer("Display stack size, and the result count when result is omitted").range(1, 64))
-                        .prop("name", Schema.string("Display name for the shown item").maxLength(64))
-                        .prop("lore", Schema.array(Schema.string(null).maxLength(128), "Lore lines for the shown item").maxItems(8))
-                        .prop("cost", Schema.array(price.asSchema(), "What the player pays").maxItems(8))
-                        .prop("result", Schema.array(price.asSchema(), "What the player gets").maxItems(8))
-                        .prop("limit_per_player", Schema.integer("Times each player may buy it (0 = no limit)").range(0, 100000))
-                        .prop("limit_total", Schema.integer("Times it can be bought in total (0 = no limit)").range(0, 100000)))
+                        .prop("name", Schema.string("Display name for the shown item"))
+                        .prop("lore", Schema.array(Schema.string(null), "Lore lines for the shown item"))
+                        .prop("cost", Schema.array(price.asSchema(), "What the player pays"))
+                        .prop("result", Schema.array(price.asSchema(), "What the player gets"))
+                        .prop("limit_per_player", Schema.integer("Times each player may buy it (0 = no limit)").min(0))
+                        .prop("limit_total", Schema.integer("Times it can be bought in total (0 = no limit)").min(0)))
                 .effect(Effect.WRITE)
                 .handler(this::handle);
     }
@@ -104,15 +104,22 @@ final class Shops {
             }));
         }
         // Validate everything that needs no server state before the backup.
-        List<Checks.Price> cost = Checks.prices("cost", a.objectList("cost"));
-        List<Checks.Price> result = Checks.prices("result", a.objectList("result"));
+        Settings cfg = npcs.cfg;
+        Checks.PriceLimits limits = cfg.priceLimits();
+        List<Checks.Price> cost = Checks.prices("cost", a.objectList("cost"), limits);
+        List<Checks.Price> result = Checks.prices("result", a.objectList("result"), limits);
+        int maxPages = cfg.shopMaxPages();
         if (action.equals("set_item")) {
             if (cost.isEmpty()) throw ToolError.invalid("set_item needs a cost (what the player pays)");
-            if (a.has("name")) Checks.shownText("name", a.string("name"), 64);
-            Checks.shownLines("lore", a.stringList("lore"), 8, 128);
+            if (a.has("name")) Checks.shownText("name", a.string("name"), cfg.shopItemNameMaxLength());
+            Checks.shownLines("lore", a.stringList("lore"), cfg.shopMaxLoreLines(), cfg.shopLoreLineMaxLength());
             needsMoney(cost, result);
+            a.intIn("page", 0, 0, maxPages - 1);
+            int maxBuys = cfg.shopMaxPurchaseLimit();
+            a.intIn("limit_per_player", 0, 0, maxBuys);
+            a.intIn("limit_total", 0, 0, maxBuys);
         }
-        if (a.has("title")) Checks.shownText("title", a.string("title"), 64);
+        if (a.has("title")) Checks.shownText("title", a.string("title"), cfg.shopTitleMaxLength());
         Npcs.Changed<Map<String, Object>> done = npcs.change("npc_shop " + action + " " + id, () -> {
             NPC n = Npcs.npc(id);
             ShopTrait t = n.getOrAddTrait(ShopTrait.class);

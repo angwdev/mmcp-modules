@@ -152,7 +152,7 @@ public final class WorldGuardModule implements Addon, Protection {
                                 .prop("x", Schema.integer(null)).prop("y", Schema.integer(null)).prop("z", Schema.integer(null))
                                 .prop("flag", Schema.string("Flag name, e.g. build, pvp, entry, greeting"))
                                 .prop("player", Schema.string("Player name or UUID (test only)"))
-                                .prop("limit", Schema.integer("list: max regions (default 100)").range(1, 1000)))
+                                .prop("limit", Schema.integer("list: max regions (the server sets the default and max: 100 and 1000 unless changed)").min(1)))
                         .effect(Effect.READ)
                         .handler(this::query),
                 ToolDef.builder("worldguard_edit")
@@ -164,7 +164,7 @@ public final class WorldGuardModule implements Addon, Protection {
                                 - add_owner / remove_owner / add_member / remove_member {region, player}: player name (must have joined before) or UUID
                                 - set_flag {region, flag, value}: value as WorldGuard's /rg flag syntax (e.g. "deny", "allow", "Welcome!"); omit value to clear
                                 - set_priority {region, priority}; set_parent {region, parent?} (omit parent to clear)
-                                Flags that run commands are refused (ADMIN).""")
+                                Flags that run commands (and others the server lists) are refused (ADMIN).""")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Change to make", EDIT))
                                 .req("region", Schema.string("Region id"))
@@ -209,7 +209,8 @@ public final class WorldGuardModule implements Addon, Protection {
             switch (action) {
                 case "list" -> {
                     String prefix = a.optString("prefix", "").toLowerCase(Locale.ROOT);
-                    int limit = a.intIn("limit", 100, 1, 1000);
+                    int max = s.config().getInt("query.max-limit", 1000, 1, 100_000);
+                    int limit = a.intIn("limit", Math.min(s.config().getInt("query.default-limit", 100, 1, 100_000), max), 1, max);
                     List<ProtectedRegion> rs = rm.getRegions().values().stream()
                             .filter(r -> r.getId().startsWith(prefix))
                             .sorted(Comparator.comparing(ProtectedRegion::getId)).toList();
@@ -309,8 +310,9 @@ public final class WorldGuardModule implements Addon, Protection {
                     ProtectedRegion r = region(rm, id);
                     Flag<?> flag = flag(a.nonBlank("flag"));
                     String n = flag.getName().toLowerCase(Locale.ROOT);
-                    if (n.contains("command") || n.contains("console")) {
-                        throw new ToolError(ErrorCode.TIER_DENIED, "Flag '" + flag.getName() + "' runs commands and needs ADMIN.",
+                    if (s.config().getStringList("guard.blocked-flag-words", List.of("command", "console")).stream()
+                            .anyMatch(word -> n.contains(word.toLowerCase(Locale.ROOT)))) {
+                        throw new ToolError(ErrorCode.TIER_DENIED, "Flag '" + flag.getName() + "' can run commands or is on the server's blocked list, and needs ADMIN.",
                                 "Use command_run with /rg flag if ADMIN is enabled.");
                     }
                     String value = a.optString("value", null);
@@ -346,7 +348,7 @@ public final class WorldGuardModule implements Addon, Protection {
         s.async(() -> {
             rm.saveChanges();
             return null;
-        }, 10_000);
+        }, s.config().getLong("timeouts.save-ms", 10_000, 1_000, 300_000));
     }
 
     private Map<String, Object> removePreview(Args a, CallContext ctx) throws Exception {

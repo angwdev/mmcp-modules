@@ -121,8 +121,9 @@ final class RemoveRestore {
 
     private Map<String, Object> listBackups() {
         List<Map<String, Object>> rows = new ArrayList<>();
+        int max = ei.settings().backupsListed();
         for (Backups.Backup b : ei.s.backups().list()) {
-            if (rows.size() >= 30) break;
+            if (rows.size() >= max) break;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("backup", b.id());
             m.put("label", b.label());

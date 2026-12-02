@@ -75,8 +75,14 @@ final class Ei {
         return ExecutableItems.getPluginSt().getDataFolder().getAbsoluteFile().toPath().resolve("items");
     }
 
-    static Path mmcpDir() {
-        return itemsDir().resolve("mmcp");
+    /** The folder new items go to: items/&lt;items.folder&gt; (default items/mmcp). */
+    Path newItemsDir() {
+        return itemsDir().resolve(settings().itemsFolder());
+    }
+
+    /** The settings in the module's config.yml, read now (so {@code /mmcp reload} applies them). */
+    Settings settings() {
+        return Settings.read(s.config());
     }
 
     private static Path serverDir() {
@@ -144,7 +150,12 @@ final class Ei {
 
     // ---- live catalogs -------------------------------------------------------------------------------------------
 
+    /** SCore's mini-commands (read once) with the WRITE policy config.yml sets now. */
     MiniCommands.Registry registry() {
+        return registry(settings().lines());
+    }
+
+    MiniCommands.Registry registry(MiniCommands.Policy policy) {
         MiniCommands.Registry r = registry;
         if (r == null) {
             Map<String, List<Cmd>> m = new LinkedHashMap<>();
@@ -154,7 +165,7 @@ final class Ei {
             m.put("target_item", cmds(ItemCommandManager.getInstance()));
             registry = r = MiniCommands.Registry.of(m);
         }
-        return r;
+        return r.withPolicy(policy);
     }
 
     private static List<Cmd> cmds(CommandManager<? extends SCommand> manager) {

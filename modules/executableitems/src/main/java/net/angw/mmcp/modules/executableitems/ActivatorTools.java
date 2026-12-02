@@ -43,17 +43,21 @@ final class ActivatorTools {
                 .req("id", Schema.string("Item id"))
                 .prop("activator", Schema.string("Activator id (edit/remove; optional for add)"))
                 .prop("trigger", Schema.string("e.g. PLAYER_RIGHT_CLICK (ei_query schema section=triggers)"))
-                .prop("name", Schema.string("Label in ExecutableItems' editor").maxLength(128));
+                .prop("name", Schema.string("Label in ExecutableItems' editor (up to activators.max-name-length, default 128)"));
+        // Size limits come from config.yml and are checked when the call runs, so /mmcp reload applies; the schema names the defaults.
         for (ListKind k : ListKind.values()) {
-            o.prop(ActivatorModel.listArg(k), Schema.array(Schema.string(null).maxLength(MiniCommands.MAX_LINE_LENGTH),
-                    "Allowlisted mini-commands and directives; replaces the list").maxItems(MiniCommands.MAX_LINES));
+            o.prop(ActivatorModel.listArg(k), Schema.array(Schema.string(null),
+                    "Allowlisted mini-commands and directives; replaces the list (up to mini-commands.max-lines lines, default 64, of "
+                            + "mini-commands.max-line-length characters, default 512)"));
         }
-        o.prop("cooldown_seconds", Schema.integer(null).range(0, 86_400))
-                .prop("cooldown_message", Schema.string("Shown while cooling down; empty hides it").maxLength(256))
-                .prop("uses_per_activation", Schema.integer("Uses spent per activation").range(0, 64))
+        o.prop("cooldown_seconds", Schema.integer("Up to activators.max-cooldown-seconds (default 86400)").min(0))
+                .prop("cooldown_message", Schema.string("Shown while cooling down; empty hides it (up to "
+                        + "activators.max-cooldown-message-length, default 256)"))
+                .prop("uses_per_activation", Schema.integer("Uses spent per activation (up to activators.max-uses-per-activation, default 64)").min(0))
                 .prop("cancel_event", Schema.bool(null))
                 .prop("slots", Schema.array(Schema.string("main_hand, off_hand, head, chest, legs, feet, or a slot number 0-40"), null).maxItems(41))
-                .prop("loop_ticks", Schema.integer("LOOP trigger: every N ticks").range(ActivatorModel.MIN_LOOP_TICKS, 72_000))
+                .prop("loop_ticks", Schema.integer("LOOP trigger: every N ticks (activators.min-loop-ticks to activators.max-loop-ticks, "
+                        + "default 10 to 72000)").min(1))
                 .prop("force", Schema.bool("Write even if ExecutableItems reports new load errors"));
         return ToolDef.builder("ei_activator")
                 .title("ExecutableItems: item abilities")
@@ -74,6 +78,9 @@ final class ActivatorTools {
     private Map<String, Object> runActivator(Args a) throws Exception {
         String action = a.action("action", ACTIONS);
         String id = Checks.existingId(a.nonBlank("id"));
+        Settings settings = ei.settings();
+        MiniCommands.Registry reg = ei.registry(settings.lines());
+        ActivatorModel.Limits lim = settings.activators();
         synchronized (ei.writeLock) {
             Path file = ei.s.sync(() -> Ei.requireFile(id));
             Map<String, Object> before = Ei.readTree(file);
@@ -83,24 +90,27 @@ final class ActivatorTools {
             List<String> changed;
             switch (action) {
                 case "add" -> {
-                    if (acts.size() >= ActivatorModel.MAX_ACTIVATORS) throw ToolError.invalid("The item already has " + acts.size() + " activators");
+                    if (acts.size() >= lim.maxActivators()) {
+                        throw ToolError.invalid("The item already has " + acts.size() + " activators (activators.max-per-item is "
+                                + lim.maxActivators() + ")");
+                    }
                     if (!Ei.premium() && !acts.isEmpty()) {
                         throw new ToolError(ErrorCode.UNSUPPORTED, "The free ExecutableItems allows one activator per item");
                     }
                     actId = ActivatorModel.newId(acts, a.optString("activator", null));
                     Map<String, Object> act = new LinkedHashMap<>();
-                    changed = ActivatorModel.apply(act, a, ei.registry(), ei.triggers(), Ei.premium(), true);
+                    changed = ActivatorModel.apply(act, a, reg, lim, ei.triggers(), Ei.premium(), true);
                     acts.put(actId, act);
                 }
                 case "edit" -> {
                     actId = a.nonBlank("activator");
-                    Map<String, Object> act = existing(acts, id, actId);
-                    changed = ActivatorModel.apply(act, a, ei.registry(), ei.triggers(), Ei.premium(), false);
+                    Map<String, Object> act = existing(reg, acts, id, actId);
+                    changed = ActivatorModel.apply(act, a, reg, lim, ei.triggers(), Ei.premium(), false);
                     acts.put(actId, act);
                 }
                 default -> {
                     actId = a.nonBlank("activator");
-                    existing(acts, id, actId);
+                    existing(reg, acts, id, actId);
                     acts.remove(actId);
                     changed = List.of("removed");
                 }
@@ -120,10 +130,10 @@ final class ActivatorTools {
     }
 
     /** An activator the WRITE tier may change; FORBIDDEN with the reasons otherwise. */
-    private Map<String, Object> existing(Map<String, Object> acts, String id, String actId) {
+    private Map<String, Object> existing(MiniCommands.Registry reg, Map<String, Object> acts, String id, String actId) {
         if (!acts.containsKey(actId)) throw ToolError.notFound("Item " + id + " has no activator '" + actId + "'", "ei_query get lists them");
         Map<String, Object> act = ItemModel.map(acts.get(actId));
-        List<Map<String, Object>> ro = ActivatorModel.readOnlyReasons(ei.registry(), act);
+        List<Map<String, Object>> ro = ActivatorModel.readOnlyReasons(reg, act);
         if (!ro.isEmpty()) {
             // The message carries MMCP's words only; the lines themselves (staff-written) are in details, wrapped.
             Map<String, Object> details = new LinkedHashMap<>();
@@ -159,8 +169,8 @@ final class ActivatorTools {
                         .req("id", Schema.string("Item id"))
                         .req("activator", Schema.string("Activator id (ei_query get)"))
                         .req("list", Schema.enumOf("Which command list", ListKind.ids()))
-                        .req("lines", Schema.array(Schema.string(null).maxLength(MiniCommands.MAX_LINE_LENGTH), "The new list (empty clears it)")
-                                .maxItems(MiniCommands.MAX_LINES))
+                        .req("lines", Schema.array(Schema.string(null), "The new list (empty clears it; up to mini-commands.max-lines "
+                                + "lines, default 64, of mini-commands.max-line-length characters, default 512)"))
                         .prop("force", Schema.bool("Write even if ExecutableItems reports new load errors"))))
                 .effect(Effect.ADMIN)
                 .handler(ei.s.twoStep("ei_activator_commands", this::preview, this::execute));
@@ -168,7 +178,17 @@ final class ActivatorTools {
 
     /** Every line with what it is and who runs it; throws if any is refused. */
     private List<Map<String, Object>> plan(CallContext ctx, ListKind list, List<String> lines) {
-        List<Line> classified = MiniCommands.classifyAll(ei.registry(), list, lines);
+        MiniCommands.Policy limits = ei.settings().lines();
+        if (lines.size() > limits.maxLines()) {
+            throw ToolError.invalid("'lines' has more than " + limits.maxLines() + " lines (mini-commands.max-lines)");
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).strip().length() > limits.maxLineLength()) {
+                throw ToolError.invalid("'lines' line " + (i + 1) + " is longer than " + limits.maxLineLength()
+                        + " characters (mini-commands.max-line-length)");
+            }
+        }
+        List<Line> classified = MiniCommands.classifyAll(ei.registry(limits), list, lines);
         List<Map<String, Object>> out = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         for (int i = 0; i < classified.size(); i++) {

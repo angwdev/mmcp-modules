@@ -52,7 +52,6 @@ import net.luckperms.api.util.Tristate;
 
 /** luckperms_query (READ), luckperms_edit (WRITE), luckperms_delete (DESTRUCTIVE). Futures only, never on main. */
 public final class LuckPermsModule implements Addon {
-    private static final long TIMEOUT_S = 10;
     private static final Pattern GROUP_NAME = Pattern.compile("[a-z0-9_\\-]{1,36}");
     private static final List<String> QUERY = List.of("user", "group", "groups", "tracks", "check", "search");
     private static final List<String> EDIT = List.of("add_permission", "remove_permission", "add_parent", "remove_parent",
@@ -125,7 +124,7 @@ public final class LuckPermsModule implements Addon {
                                 .prop("permission", Schema.string("Permission node"))
                                 .prop("context", ctxSchema)
                                 .prop("include_inherited", Schema.bool("user: also list resolved inherited permissions"))
-                                .prop("limit", Schema.integer("Max nodes to list (default 100)").range(1, 500)))
+                                .prop("limit", Schema.integer("Max nodes to list (the server sets the default and max: 100 and 500 unless changed)").min(1)))
                         .effect(Effect.READ)
                         .handler(this::query),
                 ToolDef.builder("luckperms_edit")
@@ -137,8 +136,9 @@ public final class LuckPermsModule implements Addon {
                                 - set_prefix / set_suffix {text, priority?=100, duration_seconds?, context?}; remove_prefix / remove_suffix {priority?} (all of that kind if omitted)
                                 - set_meta {key, value, context?}; unset_meta {key}
                                 - create_group {group, weight?, display_name?} (target = the new group)
-                                Granting wildcards ('*', 'x.*'), luckperms.* / mmcp.* nodes, op-level command nodes, or a parent \
-                                group holding them is refused here (privilege escalation is ADMIN: use command_run with /lp).""")
+                                Granting wildcards ('*', 'x.*'), nodes on the server's escalation list (by default luckperms.*, \
+                                mmcp.* and op-level command nodes), or a parent group holding them is refused here (privilege \
+                                escalation is ADMIN: use command_run with /lp).""")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Change to make", EDIT))
                                 .prop("player", Schema.string("Target player name or UUID"))
@@ -168,7 +168,8 @@ public final class LuckPermsModule implements Addon {
 
     private ToolResult query(Args a, CallContext ctx) throws Exception {
         LuckPerms l = api();
-        int limit = a.intIn("limit", 100, 1, 500);
+        int max = s.config().getInt("query.max-limit", 500, 1, 10_000);
+        int limit = a.intIn("limit", Math.min(s.config().getInt("query.default-limit", 100, 1, 10_000), max), 1, max);
         Map<String, Object> out = new LinkedHashMap<>();
         switch (a.action("action", QUERY)) {
             case "user" -> {
@@ -422,9 +423,10 @@ public final class LuckPermsModule implements Addon {
         return b;
     }
 
-    /** Nodes that amount to privilege escalation: refused at WRITE. */
-    static boolean sensitive(String perm) {
-        return PermissionKeys.sensitive(perm);
+    /** Nodes that amount to privilege escalation: refused at WRITE. The lists are read on every call (reloadable). */
+    private boolean sensitive(String perm) {
+        return PermissionKeys.sensitive(perm, s.config().getStringList("guard.escalating-nodes", PermissionKeys.ESCALATING),
+                s.config().getStringList("guard.protected-prefixes", PermissionKeys.PROTECTED_PREFIXES));
     }
 
     /**
@@ -448,7 +450,7 @@ public final class LuckPermsModule implements Addon {
                 : "a group's weight and display name are set with create_group, or with command_run /lp if ADMIN is enabled."));
     }
 
-    private static void guardPermission(String perm) {
+    private void guardPermission(String perm) {
         if (sensitive(perm)) {
             throw new ToolError(ErrorCode.TIER_DENIED, "Granting '" + perm + "' is privilege escalation and needs ADMIN.",
                     "If ADMIN is enabled, use command_run with /lp ... permission set.");
@@ -457,8 +459,10 @@ public final class LuckPermsModule implements Addon {
 
     private void guardGroup(LuckPerms l, Group g) {
         QueryOptions qo = l.getContextManager().getStaticQueryOptions();
+        List<String> escalating = s.config().getStringList("guard.escalating-nodes", PermissionKeys.ESCALATING);
+        List<String> prefixes = s.config().getStringList("guard.protected-prefixes", PermissionKeys.PROTECTED_PREFIXES);
         for (PermissionNode n : g.resolveInheritedNodes(NodeType.PERMISSION, qo)) {
-            if (n.getValue() && sensitive(n.getPermission())) {
+            if (n.getValue() && PermissionKeys.sensitive(n.getPermission(), escalating, prefixes)) {
                 throw new ToolError(ErrorCode.TIER_DENIED, "Group '" + g.getName() + "' grants '" + n.getPermission()
                         + "'; adding members to it is privilege escalation and needs ADMIN.",
                         "If ADMIN is enabled, use command_run with /lp user <name> parent add <group>.");
@@ -536,11 +540,12 @@ public final class LuckPermsModule implements Addon {
         return g.orElseThrow(() -> ToolError.notFound("No group '" + name + "'"));
     }
 
-    private static <T> T get(CompletableFuture<T> f) throws Exception {
+    private <T> T get(CompletableFuture<T> f) throws Exception {
+        long timeoutMs = s.config().getLong("timeouts.request-ms", 10_000, 1_000, 300_000);
         try {
-            return f.get(TIMEOUT_S, TimeUnit.SECONDS);
+            return f.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "LuckPerms did not answer within " + TIMEOUT_S + " s.");
+            throw new ToolError(ErrorCode.TIMEOUT_MAY_COMPLETE, "LuckPerms did not answer within " + timeoutMs + " ms.");
         } catch (ExecutionException e) {
             Throwable c = e.getCause();
             if (c instanceof ToolError te) throw te;

@@ -34,9 +34,18 @@ final class ActivatorModel {
         }
     }
 
-    static final int MAX_ACTIVATORS = 16;
-    static final int MIN_LOOP_TICKS = 10;
-    static final String DEFAULT_COOLDOWN_MSG = "&cYou are in cooldown ! &7(&e%time_H%&6H &e%time_M%&6M &e%time_S%&6S&7)";
+    /**
+     * The activator limits config.yml sets: activators per item, the label's and the cooldown message's length, the
+     * longest cooldown, uses spent per activation, the LOOP interval range, and what a new activator gets (label, and a
+     * cooldown message; an empty one is not shown).
+     */
+    record Limits(int maxActivators, int maxNameLength, int maxCooldownSeconds, int maxCooldownMessageLength,
+                  String defaultCooldownMessage, int maxUsesPerActivation, int minLoopTicks, int maxLoopTicks, String defaultName) {
+        /** The built-in limits (the bundled config.yml's values). */
+        static final Limits DEFAULTS = new Limits(16, 128, 86_400, 256,
+                "&cYou are in cooldown ! &7(&e%time_H%&6H &e%time_M%&6M &e%time_S%&6S&7)", 64, 10, 72_000, "&eActivator");
+    }
+
     /** slots[] names → EI's detailedSlots numbers (-1 is the main hand, 40 the off hand, 36-39 armour). */
     static final Map<String, Integer> SLOT_NAMES = Map.of("main_hand", -1, "off_hand", 40, "feet", 36, "legs", 37, "chest", 38, "head", 39);
 
@@ -94,7 +103,7 @@ final class ActivatorModel {
             out.add(keyReason(path, "console commands that run when this condition fails; MMCP does not model them"));
         }
         for (Map.Entry<ListKind, List<Line>> e : lists(reg, act).entrySet()) {
-            for (MiniCommands.Problem p : MiniCommands.problems(e.getValue())) {
+            for (MiniCommands.Problem p : MiniCommands.problems(reg.policy(), e.getValue())) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("list", listArg(e.getKey()));
                 if (p.line() > 0) m.put("line", p.line());
@@ -121,9 +130,9 @@ final class ActivatorModel {
 
     /**
      * Applies the activator fields present in {@code a} to {@code act} (in place; a new activator starts empty). Every
-     * line must be allowlisted; everything is checked before the first change.
+     * line must be allowlisted (by {@code reg}'s policy); everything is checked before the first change.
      */
-    static List<String> apply(Map<String, Object> act, Args a, Registry reg, Triggers triggers, boolean premium, boolean creating) {
+    static List<String> apply(Map<String, Object> act, Args a, Registry reg, Limits lim, Triggers triggers, boolean premium, boolean creating) {
         Map<String, Object> set = new LinkedHashMap<>();
         String trigger = act.get("option") == null ? null : String.valueOf(act.get("option"));
         if (a.has("trigger")) {
@@ -138,19 +147,20 @@ final class ActivatorModel {
         } else if (creating) {
             throw ToolError.invalid("'trigger' is required for a new activator (for example PLAYER_RIGHT_CLICK)");
         }
-        if (a.has("name")) set.put("name", Checks.shownText("name", a.string("name"), 128));
+        if (a.has("name")) set.put("name", Checks.shownText("name", a.string("name"), lim.maxNameLength()));
 
         List<String> problems = new ArrayList<>();
         for (ListKind k : ListKind.values()) {
             String arg = listArg(k);
             if (!a.has(arg)) continue;
             List<String> lines = a.stringList(arg);
-            if (lines.size() > MiniCommands.MAX_LINES) throw ToolError.invalid("'" + arg + "' has more than " + MiniCommands.MAX_LINES + " lines");
+            int maxLines = reg.policy().maxLines();
+            if (lines.size() > maxLines) throw ToolError.invalid("'" + arg + "' has more than " + maxLines + " lines");
             if (!lines.isEmpty() && trigger != null && !triggers.offers(trigger, k)) {
                 throw ToolError.invalid("Trigger " + trigger + " has no " + k.id() + " target, so '" + arg + "' would never run");
             }
             List<Line> classified = MiniCommands.classifyAll(reg, k, lines);
-            for (String p : MiniCommands.writeProblems(classified)) problems.add(arg + ": " + p);
+            for (String p : MiniCommands.writeProblems(reg.policy(), classified)) problems.add(arg + ": " + p);
             List<String> stored = new ArrayList<>();
             for (String l : lines) stored.add(l.strip());
             set.put(k.key, stored);
@@ -167,20 +177,20 @@ final class ActivatorModel {
         if (a.has("cooldown_seconds") || a.has("cooldown_message")) {
             cooldown = ItemModel.map(act.get("cooldownFeatures"));
             if (a.has("cooldown_seconds")) {
-                cooldown.put("cooldown", Checks.intIn("cooldown_seconds", a.raw().get("cooldown_seconds"), 0, 86_400));
+                cooldown.put("cooldown", Checks.intIn("cooldown_seconds", a.raw().get("cooldown_seconds"), 0, lim.maxCooldownSeconds()));
                 cooldown.put("isCooldownInTicks", false);
             }
             if (a.has("cooldown_message")) {
-                cooldown.put("cooldownMsg", Checks.shownText("cooldown_message", a.string("cooldown_message"), 256));
+                cooldown.put("cooldownMsg", Checks.shownText("cooldown_message", a.string("cooldown_message"), lim.maxCooldownMessageLength()));
                 cooldown.put("displayCooldownMessage", !a.string("cooldown_message").isEmpty());
             } else if (!cooldown.containsKey("cooldownMsg")) {
-                cooldown.put("cooldownMsg", DEFAULT_COOLDOWN_MSG);
-                cooldown.put("displayCooldownMessage", true);
+                cooldown.put("cooldownMsg", lim.defaultCooldownMessage());
+                cooldown.put("displayCooldownMessage", !lim.defaultCooldownMessage().isEmpty());
             }
         }
         if (a.has("uses_per_activation")) {
             // EI's usageModification: how the item's remaining uses change per activation (-1 uses one up).
-            set.put("usageModification", -Checks.intIn("uses_per_activation", a.raw().get("uses_per_activation"), 0, 64));
+            set.put("usageModification", -Checks.intIn("uses_per_activation", a.raw().get("uses_per_activation"), 0, lim.maxUsesPerActivation()));
         }
         if (a.has("cancel_event")) set.put("cancelEvent", Checks.bool("cancel_event", a.raw().get("cancel_event")));
         if (a.has("slots")) set.put("detailedSlots", slots(a.list("slots")));
@@ -188,21 +198,21 @@ final class ActivatorModel {
         boolean loop = trigger != null && triggers.loop().contains(trigger);
         if (a.has("loop_ticks")) {
             if (!loop) throw ToolError.invalid("'loop_ticks' only applies to a LOOP trigger");
-            set.put("delay", Checks.intIn("loop_ticks", a.raw().get("loop_ticks"), MIN_LOOP_TICKS, 72_000));
+            set.put("delay", Checks.intIn("loop_ticks", a.raw().get("loop_ticks"), lim.minLoopTicks(), Math.max(lim.minLoopTicks(), lim.maxLoopTicks())));
             set.put("delayInTick", true);
         } else if (loop && creating) {
-            throw ToolError.invalid("A LOOP activator needs 'loop_ticks' (how often it runs, at least " + MIN_LOOP_TICKS + " ticks)");
+            throw ToolError.invalid("A LOOP activator needs 'loop_ticks' (how often it runs, at least " + lim.minLoopTicks() + " ticks)");
         } else if (loop && a.has("trigger") && !(act.get("delay") instanceof Number)) {
             throw ToolError.invalid("Switching to a LOOP trigger needs 'loop_ticks'");
         }
         if (loop && !a.has("loop_ticks") && act.get("delay") instanceof Number d) {
             boolean ticks = Boolean.TRUE.equals(act.get("delayInTick"));
-            if ((ticks ? d.intValue() : d.intValue() * 20) < MIN_LOOP_TICKS) {
-                throw ToolError.invalid("This LOOP activator runs more often than every " + MIN_LOOP_TICKS + " ticks; set 'loop_ticks'");
+            if ((ticks ? d.intValue() : d.intValue() * 20) < lim.minLoopTicks()) {
+                throw ToolError.invalid("This LOOP activator runs more often than every " + lim.minLoopTicks() + " ticks; set 'loop_ticks'");
             }
         }
         if (creating) {
-            set.putIfAbsent("name", "&eActivator");
+            set.putIfAbsent("name", lim.defaultName());
             set.putIfAbsent("usageModification", 0);
             set.putIfAbsent("cancelEvent", false);
             set.putIfAbsent("detailedSlots", new ArrayList<>(List.of(-1)));
@@ -211,8 +221,8 @@ final class ActivatorModel {
                 cooldown = new LinkedHashMap<>();
                 cooldown.put("cooldown", 0);
                 cooldown.put("isCooldownInTicks", false);
-                cooldown.put("cooldownMsg", DEFAULT_COOLDOWN_MSG);
-                cooldown.put("displayCooldownMessage", true);
+                cooldown.put("cooldownMsg", lim.defaultCooldownMessage());
+                cooldown.put("displayCooldownMessage", !lim.defaultCooldownMessage().isEmpty());
             }
         }
         if (cooldown != null) set.put("cooldownFeatures", cooldown);

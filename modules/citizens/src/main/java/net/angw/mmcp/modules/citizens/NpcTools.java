@@ -49,8 +49,6 @@ final class NpcTools {
             "holograms", "nameplate", "protected", "gravity", "collision", "text", "waypoints", "profession");
     static final List<String> POSES = List.of("stand", "sit", "sneak", "sleep");
     static final List<String> SLOTS = List.of("hand", "off_hand", "helmet", "chestplate", "leggings", "boots", "body");
-    private static final int MAX_WAYPOINTS = 64;
-    private static final double MAX_LEG = 128;
 
     private final Npcs npcs;
 
@@ -80,15 +78,19 @@ final class NpcTools {
                         .prop("name_contains", Schema.string(null).maxLength(64))
                         .prop("near", Schema.object()
                                 .req("x", Schema.number(null)).req("y", Schema.number(null)).req("z", Schema.number(null))
-                                .req("world", Schema.string(null)).prop("radius", Schema.number("Blocks (default 32)").range(1, 512)).asSchema())
-                        .prop("limit", Schema.integer("At most this many (default 100)").range(1, 500)))
+                                .req("world", Schema.string(null))
+                                .prop("radius", Schema.number("Blocks (default 32, at most 512; query.* in the module's config.yml)").min(1))
+                                .asSchema())
+                        .prop("limit", Schema.integer("At most this many (default 100, at most 500; query.* in the module's config.yml)").min(1)))
                 .effect(Effect.READ)
                 .handler(this::queryHandler);
     }
 
     private ToolResult queryHandler(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("list", "get", "backups"));
+        Settings cfg = npcs.cfg;
         if (action.equals("backups")) {
+            int max = cfg.backupsListed();
             List<Object> out = new ArrayList<>();
             for (Backups.Backup b : npcs.s.backups().list()) {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -96,22 +98,22 @@ final class NpcTools {
                 m.put("label", b.label());
                 m.put("time", b.time().toString());
                 out.add(m);
-                if (out.size() >= 50) break;
+                if (out.size() >= max) break;
             }
             return ToolResult.of(Map.of("backups", out));
         }
         if (action.equals("get")) return ToolResult.of(npcs.s.sync(() -> npcs.describe(Npcs.npc(a.integer("id")), true)));
         String q = a.optString("name_contains", "").toLowerCase(Locale.ROOT);
         Args near = a.optObject("near");
-        int limit = a.intIn("limit", 100, 1, 500);
+        int limit = a.intIn("limit", cfg.listDefaultLimit(), 1, cfg.listMaxLimit());
+        double radius = near == null ? 0 : Checks.numberIn(near, "radius", cfg.nearDefaultRadius(), 1, cfg.nearMaxRadius());
         return ToolResult.of(npcs.s.sync(() -> {
             Location centre = null;
             double r2 = 0;
             if (near != null) {
                 World w = npcs.s.world(near.string("world"));
                 centre = new Location(w, near.number("x"), near.number("y"), near.number("z"));
-                double r = near.optDouble("radius", 32);
-                r2 = r * r;
+                r2 = radius * radius;
             }
             List<Object> list = new ArrayList<>();
             int matched = 0;
@@ -141,24 +143,34 @@ final class NpcTools {
                         - guard: adds Sentinel's trait (Sentinel must be installed); set targets with sentinel_edit.
                         - greeter: looks at players and says the 'text' lines (default "Welcome!") to players who come close.
                         - quest_giver: looks at players, a yellow "!" above its name, says the 'text' lines when clicked.
-                        Returns the NPC id. Backed up first (npc_restore).""")
+                        (The server owner can change these presets in the module's config.yml.) Returns the NPC id. \
+                        Backed up first (npc_restore).""")
                 .schema(Schema.object()
-                        .req("name", Schema.string("Name shown above the NPC").maxLength(64))
+                        .req("name", Schema.string("Name shown above the NPC (at most 64 characters by default)"))
                         .req("location", location("Where to spawn it; the chunk must be loaded"))
                         .prop("type", Schema.string("Entity type, e.g. player, villager, iron_golem (default player)").maxLength(64))
                         .prop("skin", Schema.string("Player name whose skin to use").maxLength(16))
                         .prop("template", Schema.enumOf("Preset", TEMPLATES))
-                        .prop("text", Schema.array(Schema.string(null).maxLength(256), "Lines for greeter or quest_giver").maxItems(16))
+                        .prop("text", Schema.array(Schema.string(null), "Lines for greeter or quest_giver (by default at most 16 of 256 characters)"))
                         .prop("profession", Schema.string("Villager profession for a villager NPC, e.g. farmer, librarian").maxLength(32)))
                 .effect(Effect.WRITE)
                 .handler(this::createHandler);
     }
 
     private ToolResult createHandler(Args a, CallContext ctx) throws Exception {
-        String name = Checks.shownText("name", a.nonBlank("name"), 64);
+        Settings cfg = npcs.cfg;
+        String name = Checks.shownText("name", a.nonBlank("name"), cfg.nameMaxLength());
         EntityType type = entityType(a.optString("type", "player"));
         String template = a.has("template") ? a.action("template", TEMPLATES) : null;
-        List<String> text = Checks.shownLines("text", a.stringList("text"), 16, 256);
+        List<String> text = Checks.shownLines("text", a.stringList("text"), cfg.maxLines(), cfg.lineMaxLength());
+        // The presets come from the operator's config.yml; one value read for the whole call.
+        boolean lookClose = template != null && cfg.templateLookClose(template);
+        boolean protect = template != null && !template.equals("guard") && cfg.templateProtected(template);
+        List<String> lines = text;
+        if (text.isEmpty() && "greeter".equals(template)) lines = cfg.greeterLines();
+        if (text.isEmpty() && "quest_giver".equals(template)) lines = cfg.questGiverLines();
+        String marker = "quest_giver".equals(template) ? cfg.questGiverMarker() : "";
+        List<String> say = lines;
         Npcs.Changed<Map<String, Object>> done = npcs.change("npc_create " + name, () -> {
             Location loc = npcs.location(a.object("location"), Bukkit.getWorlds().getFirst());
             Class<? extends Trait> sentinel = null;
@@ -174,24 +186,20 @@ final class NpcTools {
             if (a.has("skin")) n.getOrAddTrait(SkinTrait.class).setSkinName(a.string("skin"), true);
             if (prof != null) n.getOrAddTrait(VillagerProfession.class).setProfession(prof);
             if (template != null) {
-                n.getOrAddTrait(LookClose.class).lookClose(true);
+                if (lookClose) n.getOrAddTrait(LookClose.class).lookClose(true);
+                if (!template.equals("guard")) n.setProtected(protect);
                 switch (template) {
-                    case "shopkeeper" -> {
-                        n.setProtected(true);
-                        n.getOrAddTrait(ShopTrait.class).getDefaultShop();
-                    }
+                    case "shopkeeper" -> n.getOrAddTrait(ShopTrait.class).getDefaultShop();
                     case "guard" -> n.addTrait(sentinel);
                     case "greeter" -> {
-                        n.setProtected(true);
                         Text t = n.getOrAddTrait(Text.class);
-                        for (String l : text.isEmpty() ? List.of("Welcome!") : text) t.add(l);
+                        for (String l : say) t.add(l);
                         if (!t.shouldTalkClose()) t.toggleTalkClose();
                     }
                     case "quest_giver" -> {
-                        n.setProtected(true);
-                        n.getOrAddTrait(HologramTrait.class).addLine("<yellow><bold>!");
+                        if (!marker.isEmpty()) n.getOrAddTrait(HologramTrait.class).addLine(marker);
                         Text t = n.getOrAddTrait(Text.class);
-                        for (String l : text.isEmpty() ? List.of("I have a task for you.") : text) t.add(l);
+                        for (String l : say) t.add(l);
                         if (t.shouldTalkClose()) t.toggleTalkClose();
                     }
                     default -> throw new IllegalStateException(template);
@@ -223,7 +231,8 @@ final class NpcTools {
                         gravity {id, enabled}; collision {id, enabled}; text {id, lines[], random?, talk_close?, range?, \
                         speech_bubbles?} (what it says on click or when players come close; [] clears); waypoints {id, mode: \
                         linear|wander|none, points[]?, cycle?, x_range?, y_range?} (linear walks the points in order, \
-                        same world, at most 128 blocks apart); profession {id, profession} (villagers).
+                        same world, at most 128 blocks apart by default); profession {id, profession} (villagers). Limits on \
+                        names, lines, ranges and points are set in the module's config.yml; the error names the current one.
                         Shown text takes colour and style tags only (<red>, <bold>, <gradient:..>, <br>) and Citizens \
                         placeholders (<p>, <npc>); click and hover tags and any other '<' are refused. Backed up first \
                         (npc_restore).""")
@@ -231,7 +240,7 @@ final class NpcTools {
                         .req("action", Schema.enumOf("Action", EDIT))
                         .req("id", Schema.integer("NPC id"))
                         .prop("location", location(null))
-                        .prop("name", Schema.string(null).maxLength(64))
+                        .prop("name", Schema.string(null))
                         .prop("type", Schema.string("Entity type").maxLength(64))
                         .prop("skin", Schema.string("Player name").maxLength(16))
                         .prop("texture", Schema.string("Base64 texture value").maxLength(4096))
@@ -241,16 +250,16 @@ final class NpcTools {
                         .prop("pose", Schema.enumOf("Pose", POSES))
                         .prop("enabled", Schema.bool(null))
                         .prop("visible", Schema.enumOf("Name tag", "true", "false", "hover"))
-                        .prop("lines", Schema.array(Schema.string(null).maxLength(256), null).maxItems(16))
+                        .prop("lines", Schema.array(Schema.string(null), "By default at most 16 lines of 256 characters"))
                         .prop("random", Schema.bool("text: pick lines at random instead of in order"))
                         .prop("talk_close", Schema.bool("text: talk to players who come near"))
-                        .prop("range", Schema.number("text: talk-close range in blocks").range(1, 32))
+                        .prop("range", Schema.number("text: talk-close range in blocks (at most 32 by default)").min(1))
                         .prop("speech_bubbles", Schema.bool("text: show lines as a bubble above the NPC"))
                         .prop("mode", Schema.enumOf("waypoints mode", "linear", "wander", "none"))
-                        .prop("points", Schema.array(location(null), "linear: points in order").maxItems(MAX_WAYPOINTS))
+                        .prop("points", Schema.array(location(null), "linear: points in order (at most 64 by default)"))
                         .prop("cycle", Schema.bool("linear: walk back and forth instead of looping"))
-                        .prop("x_range", Schema.integer("wander: horizontal range").range(1, 64))
-                        .prop("y_range", Schema.integer("wander: vertical range").range(1, 16))
+                        .prop("x_range", Schema.integer("wander: horizontal range (default 10, at most 64 by default)").min(1))
+                        .prop("y_range", Schema.integer("wander: vertical range (default 2, at most 16 by default)").min(1))
                         .prop("profession", Schema.string("Villager profession").maxLength(32)))
                 .effect(Effect.WRITE)
                 .handler(this::editHandler);
@@ -259,11 +268,15 @@ final class NpcTools {
     private ToolResult editHandler(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", EDIT);
         int id = a.integer("id");
+        Settings cfg = npcs.cfg;
         // Argument checks that need no server state, before the backup.
         switch (action) {
-            case "rename" -> Checks.shownText("name", a.nonBlank("name"), 64);
-            case "holograms" -> Checks.shownLines("lines", a.stringList("lines"), 16, 256);
-            case "text" -> Checks.shownLines("lines", a.stringList("lines"), 16, 256);
+            case "rename" -> Checks.shownText("name", a.nonBlank("name"), cfg.nameMaxLength());
+            case "holograms" -> Checks.shownLines("lines", a.stringList("lines"), cfg.maxLines(), cfg.lineMaxLength());
+            case "text" -> {
+                Checks.shownLines("lines", a.stringList("lines"), cfg.maxLines(), cfg.lineMaxLength());
+                if (a.has("range")) Checks.numberIn(a, "range", 1, 1, cfg.maxTalkRange());
+            }
             case "type" -> entityType(a.nonBlank("type"));
             case "equip" -> slot(a); // citizens_edit (Legacy) has no enum in its schema, so the name is checked here
             case "skin" -> {
@@ -381,12 +394,22 @@ final class NpcTools {
 
     private void waypoints(NPC n, Args a) {
         String mode = a.action("mode", List.of("linear", "wander", "none"));
+        Settings cfg = npcs.cfg;
         World w = worldOf(n);
         List<Location> pts = new ArrayList<>();
+        // Checked before the first change, so a refusal leaves the NPC's route as it was.
+        int xRange = 0;
+        int yRange = 0;
+        if (mode.equals("wander")) {
+            xRange = a.intIn("x_range", cfg.wanderDefaultX(), 1, cfg.wanderMaxX());
+            yRange = a.intIn("y_range", cfg.wanderDefaultY(), 1, cfg.wanderMaxY());
+        }
         if (mode.equals("linear")) {
             List<Args> raw = a.objectList("points");
+            int maxPoints = cfg.maxWaypoints();
+            double maxLeg = cfg.maxLeg();
             if (raw.isEmpty()) throw ToolError.invalid("linear needs points");
-            if (raw.size() > MAX_WAYPOINTS) throw ToolError.invalid("at most " + MAX_WAYPOINTS + " points");
+            if (raw.size() > maxPoints) throw ToolError.invalid("at most " + maxPoints + " points");
             Location prev = n.isSpawned() ? n.getEntity().getLocation() : n.getStoredLocation();
             for (int i = 0; i < raw.size(); i++) {
                 Args p = raw.get(i);
@@ -394,8 +417,8 @@ final class NpcTools {
                     throw ToolError.invalid("points[" + i + "] is in another world; waypoints stay in the NPC's world (" + w.getName() + ")");
                 }
                 Location l = new Location(w, p.number("x"), p.number("y"), p.number("z"));
-                if (prev != null && prev.getWorld() == w && prev.distance(l) > MAX_LEG) {
-                    throw ToolError.invalid("points[" + i + "] is more than " + (int) MAX_LEG + " blocks from the previous point; add points between");
+                if (prev != null && prev.getWorld() == w && prev.distance(l) > maxLeg) {
+                    throw ToolError.invalid("points[" + i + "] is more than " + Checks.num(maxLeg) + " blocks from the previous point; add points between");
                 }
                 pts.add(l);
                 prev = l;
@@ -412,7 +435,7 @@ final class NpcTools {
             case "wander" -> {
                 wp.setWaypointProvider("wander");
                 WanderWaypointProvider wan = (WanderWaypointProvider) wp.getCurrentProvider();
-                wan.setXYRange(a.intIn("x_range", 10, 1, 64), a.intIn("y_range", 2, 1, 16));
+                wan.setXYRange(xRange, yRange);
             }
             default -> throw new IllegalStateException(mode);
         }

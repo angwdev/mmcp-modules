@@ -56,7 +56,7 @@ class ModelTest {
         Map<String, Object> y = ItemModel.fresh();
         List<String> changed = ItemModel.apply(y, args("name", "&bFrost Blade", "lore", List.of("&7Cold to the touch"), "material", "diamond_sword",
                 "glow", true, "enchantments", Map.of("sharpness", 3), "attributes",
-                List.of(Map.of("attribute", "GENERIC_ATTACK_SPEED", "amount", 0.5)), "hide", List.of("enchantments")), ItemModel.Names.ANY);
+                List.of(Map.of("attribute", "GENERIC_ATTACK_SPEED", "amount", 0.5)), "hide", List.of("enchantments")), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS);
         assertTrue(changed.containsAll(List.of("name", "lore", "material", "glow", "enchantments", "attributes", "hiders")), changed.toString());
         Map<String, Object> view = ItemModel.view(y);
         assertEquals("DIAMOND_SWORD", view.get("material"));
@@ -72,14 +72,14 @@ class ModelTest {
         Map<String, Object> y = ItemModel.fresh();
         Map<String, Object> before = ItemModel.deepCopy(y);
         ToolError e = assertThrows(ToolError.class, () -> ItemModel.apply(y,
-                args("name", "ok", "lore", List.of("<click:run_command:/op me>hi")), ItemModel.Names.ANY));
+                args("name", "ok", "lore", List.of("<click:run_command:/op me>hi")), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS));
         assertEquals(ErrorCode.FORBIDDEN, e.code());
         assertEquals(before, y);
-        assertThrows(ToolError.class, () -> ItemModel.apply(y, args("enchantments", Map.of("sharpness", 1000)), ItemModel.Names.ANY));
-        assertThrows(ToolError.class, () -> ItemModel.apply(y, args("usage", 0), ItemModel.Names.ANY));
+        assertThrows(ToolError.class, () -> ItemModel.apply(y, args("enchantments", Map.of("sharpness", 1000)), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS));
+        assertThrows(ToolError.class, () -> ItemModel.apply(y, args("usage", 0), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS));
         assertThrows(ToolError.class, () -> ItemModel.apply(y, args("material", "NOT_A_THING"),
-                new ItemModel.Names(s -> s.equals("STONE"), s -> true, s -> true)));
-        assertThrows(ToolError.class, () -> ItemModel.apply(y, args(), ItemModel.Names.ANY));
+                new ItemModel.Names(s -> s.equals("STONE"), s -> true, s -> true), ItemModel.Limits.DEFAULTS));
+        assertThrows(ToolError.class, () -> ItemModel.apply(y, args(), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS));
         assertEquals(before, y);
     }
 
@@ -87,7 +87,7 @@ class ModelTest {
     void editKeepsUnmodelledKeys() {
         Map<String, Object> y = item("Prem_Killer_Sword.yml");
         Map<String, Object> before = ItemModel.deepCopy(y);
-        ItemModel.apply(y, args("name", "&cKiller Sword II"), ItemModel.Names.ANY);
+        ItemModel.apply(y, args("name", "&cKiller Sword II"), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS);
         assertEquals("&cKiller Sword II", y.get("name"));
         y.put("name", before.get("name"));
         assertEquals(before, y);
@@ -106,7 +106,7 @@ class ModelTest {
     void createActivatorFromAllowlistedLines() {
         Map<String, Object> act = new LinkedHashMap<>();
         ActivatorModel.apply(act, args("trigger", "player_right_click", "player_commands", List.of("DASH pitch:-1 yaw:-1 power:2",
-                "PARTICLE particle:CLOUD quantity:10"), "cooldown_seconds", 5, "uses_per_activation", 1), REG, TRIGGERS, true, true);
+                "PARTICLE particle:CLOUD quantity:10"), "cooldown_seconds", 5, "uses_per_activation", 1), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true);
         assertEquals("PLAYER_RIGHT_CLICK", act.get("option"));
         assertEquals(-1, act.get("usageModification"));
         assertEquals(List.of(-1), act.get("detailedSlots"));
@@ -120,20 +120,20 @@ class ModelTest {
     void activatorRefusals() {
         Map<String, Object> act = new LinkedHashMap<>();
         ToolError console = assertThrows(ToolError.class, () -> ActivatorModel.apply(act,
-                args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("SEND_MESSAGE hi", "give %player% diamond 64")), REG, TRIGGERS, true, true));
+                args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("SEND_MESSAGE hi", "give %player% diamond 64")), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
         assertEquals(ErrorCode.FORBIDDEN, console.code());
         assertTrue(act.isEmpty(), "nothing changed");
         assertTrue(String.valueOf(console.toMap()).contains("console command"), console.toMap().toString());
-        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("player_commands", List.of("SEND_MESSAGE x")), REG, TRIGGERS, true, true));
-        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "NO_SUCH_TRIGGER"), REG, TRIGGERS, true, true));
+        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("player_commands", List.of("SEND_MESSAGE x")), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
+        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "NO_SUCH_TRIGGER"), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
         // An entity list on a trigger that has no entity would never run.
         assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "PLAYER_RIGHT_CLICK", "entity_commands", List.of("DAMAGE 2")),
-                REG, TRIGGERS, true, true));
-        ToolError premium = assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 20), REG, TRIGGERS, false, true));
+                REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
+        ToolError premium = assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 20), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, false, true));
         assertEquals(ErrorCode.UNSUPPORTED, premium.code());
-        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP"), REG, TRIGGERS, true, true));
-        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 2), REG, TRIGGERS, true, true));
-        ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 40, "player_commands", List.of("PARTICLE particle:FLAME")), REG, TRIGGERS, true, true);
+        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP"), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
+        assertThrows(ToolError.class, () -> ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 2), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
+        ActivatorModel.apply(act, args("trigger", "LOOP", "loop_ticks", 40, "player_commands", List.of("PARTICLE particle:FLAME")), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true);
         assertEquals(40, act.get("delay"));
     }
 
@@ -141,11 +141,11 @@ class ModelTest {
     void slotsTakeNamesNumbersAndNumbersAsText() {
         Map<String, Object> act = new LinkedHashMap<>();
         ActivatorModel.apply(act, args("trigger", "PLAYER_RIGHT_CLICK", "slots", List.of("main_hand", "5", 7, "40", "OFF_HAND", "0", 5.0)),
-                REG, TRIGGERS, true, true);
+                REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true);
         assertEquals(List.of(-1, 5, 7, 40, 0), act.get("detailedSlots"));
         for (Object bad : List.of("41", "-1", "5.0", "005", "five", "", 41, -1, 2.5)) {
             assertThrows(ToolError.class, () -> ActivatorModel.apply(new LinkedHashMap<>(),
-                    args("trigger", "PLAYER_RIGHT_CLICK", "slots", List.of(bad)), REG, TRIGGERS, true, true), String.valueOf(bad));
+                    args("trigger", "PLAYER_RIGHT_CLICK", "slots", List.of(bad)), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true), String.valueOf(bad));
         }
     }
 
@@ -155,7 +155,7 @@ class ModelTest {
                 "DAMAGE 4e2", "DAMAGE +100", "DAMAGE 100d", "DAMAGE 0x1p9", "DAMAGE amount:4e2", "DAMAGE NaN", "DAMAGE Infinity")) {
             Map<String, Object> act = new LinkedHashMap<>();
             ToolError e = assertThrows(ToolError.class, () -> ActivatorModel.apply(act,
-                    args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("SEND_MESSAGE hi", line)), REG, TRIGGERS, true, true), line);
+                    args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("SEND_MESSAGE hi", line)), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true), line);
             assertEquals(ErrorCode.FORBIDDEN, e.code(), line);
             assertTrue(act.isEmpty(), "nothing changed for " + line);
         }
@@ -221,7 +221,7 @@ class ModelTest {
         assertEquals(false, view.get("write_tier_editable"));
         // And it cannot be stored at the WRITE tier.
         assertThrows(ToolError.class, () -> ActivatorModel.apply(new LinkedHashMap<>(),
-                args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("ACTIONBAR ON")), REG, TRIGGERS, true, true));
+                args("trigger", "PLAYER_RIGHT_CLICK", "player_commands", List.of("ACTIONBAR ON")), REG, ActivatorModel.Limits.DEFAULTS, TRIGGERS, true, true));
     }
 
     @Test
@@ -291,13 +291,13 @@ class ModelTest {
         for (String name : List.of("&bBlade +++ say hi +++ x", "Blade <+> say hi", "Blade<+::step1>say hi")) {
             Map<String, Object> y = ItemModel.fresh();
             Map<String, Object> before = ItemModel.deepCopy(y);
-            ToolError e = assertThrows(ToolError.class, () -> ItemModel.apply(y, args("name", name), ItemModel.Names.ANY), name);
+            ToolError e = assertThrows(ToolError.class, () -> ItemModel.apply(y, args("name", name), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS), name);
             assertEquals(ErrorCode.FORBIDDEN, e.code(), name);
             assertEquals(before, y, "nothing changed for " + name);
         }
         // Lore never reaches a command line; a '+' in a name is fine.
         Map<String, Object> y = ItemModel.fresh();
-        ItemModel.apply(y, args("name", "&bBlade + Shield ++", "lore", List.of("a +++ b", "c <+> d")), ItemModel.Names.ANY);
+        ItemModel.apply(y, args("name", "&bBlade + Shield ++", "lore", List.of("a +++ b", "c <+> d")), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS);
         assertEquals("&bBlade + Shield ++", y.get("name"));
         assertEquals(List.of("a +++ b", "c <+> d"), y.get("lore"));
     }

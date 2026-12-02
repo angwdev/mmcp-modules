@@ -56,17 +56,17 @@ final class RunTool {
                         name→text) or one command line (line, as '/ex <line>' would, without the leading '-'), with an optional \
                         player (online name) and npc (Citizens NPC id) attached as <player> and <npc>. The first call returns a \
                         preview and confirm_token; call again with the same arguments and the token to run. Returns the queue's \
-                        debug output (wrapped as untrusted) and whether it finished within wait_seconds (default 5; a queue with \
-                        'wait' keeps running after that). Output needs Denizen's global debug on and the script not set to \
-                        debug: false.""")
+                        debug output (wrapped as untrusted) and whether it finished within wait_seconds (default 5, at most 30 \
+                        by default; a queue with 'wait' keeps running after that). Output needs Denizen's global debug on and \
+                        the script not set to debug: false.""")
                 .schema(host.s.withConfirm(Schema.object()
                         .prop("task", Schema.string("Task script name").maxLength(100))
                         .prop("path", Schema.string("task: sub-script path inside the task (rarely needed)").maxLength(100))
                         .prop("definitions", Schema.anyObject("task: definitions, name to text, e.g. {\"target\": \"Steve\"}"))
-                        .prop("line", Schema.string("One command line, e.g. narrate \"hi <player.name>\"").maxLength(2000))
+                        .prop("line", Schema.string("One command line, e.g. narrate \"hi <player.name>\" (at most 2000 characters by default)"))
                         .prop("player", Schema.string("Online player attached as <player>").maxLength(64))
                         .prop("npc", Schema.integer("Citizens NPC id attached as <npc>").range(0, Integer.MAX_VALUE))
-                        .prop("wait_seconds", Schema.integer("How long to wait for the queue (default 5)").range(0, 30))))
+                        .prop("wait_seconds", Schema.integer("How long to wait for the queue (default 5)").min(0))))
                 .effect(Effect.ADMIN)
                 .longRunning()
                 .handler(host.s.twoStep("denizen_run", this::preview, this::execute));
@@ -85,7 +85,10 @@ final class RunTool {
         if (hasTask == hasLine) throw ToolError.invalid("Give either task or line");
         String task = hasTask ? a.nonBlank("task").toLowerCase(Locale.ROOT) : null;
         String line = hasLine ? a.nonBlank("line").strip() : null;
+        Settings cfg = host.cfg;
         if (line != null) {
+            int maxLine = cfg.runMaxLineLength();
+            if (line.length() > maxLine) throw ToolError.invalid("line is longer than " + maxLine + " characters");
             if (line.startsWith("-")) line = line.substring(1).strip();
             if (line.contains("\n") || line.contains("\r")) throw ToolError.invalid("line must be a single line");
         }
@@ -97,8 +100,10 @@ final class RunTool {
                 if (!DEF_NAME.matcher(e.getKey()).matches()) throw ToolError.invalid("Definition names are letters, digits and _: " + e.getKey());
                 defs.put(e.getKey(), String.valueOf(e.getValue()));
             }
-            if (defs.size() > 32) throw ToolError.invalid("At most 32 definitions");
+            int maxDefs = cfg.runMaxDefinitions();
+            if (defs.size() > maxDefs) throw ToolError.invalid("At most " + maxDefs + " definitions");
         }
+        a.intIn("wait_seconds", cfg.runDefaultWaitSeconds(), 0, cfg.runMaxWaitSeconds()); // refused in the preview too
         Commands.Decision dec = host.s.commands().check(ctx, "ex " + (task != null ? "run " + task : line));
         if (!dec.allowed()) {
             throw new ToolError(ErrorCode.FORBIDDEN, "MMCP's command policy refuses '/ex': " + dec.reason(),
@@ -163,8 +168,8 @@ final class RunTool {
 
     private ToolResult execute(Args a, CallContext ctx) throws Exception {
         Plan p = plan(a, ctx);
-        int wait = a.intIn("wait_seconds", 5, 0, 30);
-        DebugText.Sink sink = new DebugText.Sink();
+        int wait = a.intIn("wait_seconds", host.cfg.runDefaultWaitSeconds(), 0, host.cfg.runMaxWaitSeconds());
+        DebugText.Sink sink = host.cfg.debugSink();
         CompletableFuture<Void> done = new CompletableFuture<>();
         ScriptQueue queue = host.s.sync(() -> {
             BukkitScriptEntryData data = data(p);

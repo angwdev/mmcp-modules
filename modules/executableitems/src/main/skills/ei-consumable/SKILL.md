@@ -15,7 +15,8 @@ arguments:
    (1 for a single-use item). For a right-click item set `disable_stack: false` so copies stack.
 3. **Add the effect**: `ei_activator {action: "add", id, trigger, player_commands: [...], uses_per_activation: 1}`.
    `uses_per_activation: 1` spends one use per activation; the item disappears when it reaches zero.
-   - Healing: `REGAIN_HEALTH` (up to 40), `REGAIN_FOOD` and `REGAIN_SATURATION` (up to 20), `REMOVE_BURN`, `OXYGEN`.
+   - Healing: `REGAIN_HEALTH` (up to 40 by default), `REGAIN_FOOD` and `REGAIN_SATURATION` (up to 20 by default),
+     `REMOVE_BURN`, `OXYGEN`. The server's caps are in `ei_query {action: "schema", section: "mini_commands"}` (`write_caps`).
    - Feedback: `SEND_MESSAGE`, `ACTIONBAR`, `PARTICLE`, `TOTEM_ANIMATION`.
    - For a right-click consumable add `cancel_event: true` so the click does nothing else, and a short `cooldown_seconds`.
 4. **Check** the reply: the activator should show `write_tier_editable: true` and the item `loaded: true`.

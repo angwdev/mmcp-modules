@@ -68,8 +68,11 @@ final class MiniCommands {
         }
     }
 
-    /** The mini-commands SCore knows, per command list. Built from the running SCore, or from a fixture in tests. */
-    record Registry(Map<ListKind, List<Cmd>> commands) {
+    /**
+     * The mini-commands SCore knows, per command list, and the {@link Policy} lines are judged by. Built from the running
+     * SCore (with the policy read from config.yml at each use), or from a fixture in tests (with {@link Policy#DEFAULTS}).
+     */
+    record Registry(Map<ListKind, List<Cmd>> commands, Policy policy) {
         List<Cmd> of(ListKind k) {
             return commands.getOrDefault(k, List.of());
         }
@@ -78,8 +81,23 @@ final class MiniCommands {
         static Registry of(Map<String, List<Cmd>> registries) {
             Map<ListKind, List<Cmd>> m = new EnumMap<>(ListKind.class);
             for (ListKind k : ListKind.values()) m.put(k, List.copyOf(registries.getOrDefault(k.registry, List.of())));
-            return new Registry(m);
+            return new Registry(m, Policy.DEFAULTS);
         }
+
+        Registry withPolicy(Policy p) {
+            return p.equals(policy) ? this : new Registry(commands, p);
+        }
+    }
+
+    /**
+     * MMCP's WRITE rules for activator lines: the allowlist, the caps on amounts (by mini-command name), the longest
+     * delay, the largest loop count, how many lines a list and how many characters a line may have at WRITE, and the
+     * longest line that is classified at all.
+     */
+    record Policy(Set<String> allowed, Map<String, Double> caps, int maxDelayTicks, int maxLoop, int maxLines, int maxLineLength,
+                  int maxClassifyLength) {
+        /** The built-in policy (the bundled config.yml's values). */
+        static final Policy DEFAULTS = new Policy(ALLOWED, CAPS, 72_000, 100, 64, 512, 8192);
     }
 
     enum Verdict {
@@ -143,11 +161,11 @@ final class MiniCommands {
     // ---- the allowlist -------------------------------------------------------------------------------------------
 
     /**
-     * What a WRITE client may store: messages, particles, animations, dashes and launches, capped damage and healing, item
-     * cosmetics, and (since 2026-12-01, at the user's request) teleports, spawning, lightning and explosions, enchanting,
-     * attributes and area mining. Everything else needs the ADMIN tool.
+     * What a WRITE client may store by default, without the {@link #CAUTION} group: messages, particles, animations,
+     * dashes and launches, capped damage and healing, item cosmetics, small utilities. Everything else needs the ADMIN
+     * tool. config.yml can turn the caution group off and add or remove names ({@link #allowed}).
      */
-    static final Set<String> ALLOWED = names(
+    static final Set<String> BASE_ALLOWED = names(
             // messages (the whole line is checked as shown text)
             "SEND_MESSAGE", "SENDMESSAGE", "SEND_BLANK_MESSAGE", "SENDBLANKMESSAGE", "SEND_CENTERED_MESSAGE", "SENDCENTEREDMESSAGE",
             "ACTIONBAR", "BOSSBAR",
@@ -175,9 +193,14 @@ final class MiniCommands {
             // small utilities
             "EICOOLDOWN", "SET_ITEM_COOLDOWN", "SET_MATERIAL_COOLDOWN", "SETMATERIALCOOLDOWN", "CANCEL_PICKUP", "CANCELPICKUP",
             "CLOSE_INVENTORY", "DO_NOTHING", "DISABLE_FLY_ACTIVATION", "DISABLE_GLIDE_ACTIVATION", "FLY_OFF", "FLY OFF", "SWAP_HAND",
-            "SWAPHAND", "SORT_INVENTORY", "SORTINVENTORY", "OPEN_WORKBENCH", "OPEN_ANVIL", "PICKUP_MAGNET", "ITEM_MAGNET", "PULL_ITEMS",
-            // the spike's "caution" group, allowed at WRITE at the user's request (2026-12-01): moving players, spawning
-            // entities, lightning and explosions, adding enchantments or attributes, area mining and farming, a few perks
+            "SWAPHAND", "SORT_INVENTORY", "SORTINVENTORY", "OPEN_WORKBENCH", "OPEN_ANVIL", "PICKUP_MAGNET", "ITEM_MAGNET", "PULL_ITEMS");
+
+    /**
+     * The spike's "caution" group, allowed at WRITE at the user's request (2026-12-01): moving players, spawning
+     * entities, lightning and explosions, adding enchantments or attributes, area mining and farming, a few perks.
+     * {@code write-allowlist.caution-group: false} in config.yml takes it off the allowlist.
+     */
+    static final Set<String> CAUTION = names(
     "TELEPORT", "TELEPORT_ON_CURSOR", "TELEPORTONCURSOR", "UNSAFE_TELEPORT_ON_CURSOR", "UNSAFE_TELEPORTONCURSOR", "WORLD_TELEPORT",
     "WORLDTELEPORT", "TELEPORT_ENTITY_TO_PLAYER", "TELEPORT ENTITY TO PLAYER", "TELEPORT_PLAYER_TO_ENTITY", "TELEPORT_POSITION",
     "TELEPORT POSITION", "SPAWN_ENTITY", "SPAWN_ENTITY_ON_CURSOR", "SPAWNENTITYONCURSOR", "STRIKELIGHTNING", "EXPLODE",
@@ -186,6 +209,22 @@ final class MiniCommands {
     "MINEINCUBE", "INLINE_MINEINCUBE", "MINEINSPHERE", "VEIN_BREAKER", "SMELT", "FARMINCUBE", "PLANT_IN_SQUARE", "FERTILIZEINCUBE",
     "APPLY_BONEMEAL", "DRAININCUBE", "OPEN_ENDERCHEST", "GRAVITY_DISABLE", "GRAVITY_ENABLE", "INVULNERABILITY", "DAMAGE_RESISTANCE",
     "DAMAGE_BOOST", "ABSORPTION", "PLAYER_RIDE_ON_ENTITY", "SET_ITEM_MATERIAL", "SETITEMMATERIAL");
+
+    /** The default allowlist: {@link #BASE_ALLOWED} and {@link #CAUTION}. */
+    static final Set<String> ALLOWED = allowed(true, List.of(), List.of());
+
+    /**
+     * The allowlist as config.yml sets it: the base names, the caution group when {@code caution}, plus {@code add},
+     * minus {@code remove} (names in any case). Adding a mini-command that runs nested lines or hands a command to the
+     * server (SUDO, AROUND, CHAT, SET_BLOCK...) changes nothing: those are refused before the allowlist is consulted.
+     */
+    static Set<String> allowed(boolean caution, List<String> add, List<String> remove) {
+        Set<String> s = new HashSet<>(BASE_ALLOWED);
+        if (caution) s.addAll(CAUTION);
+        for (String n : add) s.add(n.strip().toUpperCase(Locale.ROOT));
+        for (String n : remove) s.remove(n.strip().toUpperCase(Locale.ROOT));
+        return Set.copyOf(s);
+    }
 
     /** Mini-commands that run nested command lines. SCore's own flag misses some, so the list is ours (plus the flag). */
     static final Set<String> RUNNERS = names("SUDO", "SUDO_OP", "SUDOOP", "IF", "WHILE", "AROUND", "MOB_AROUND", "NEAREST", "MOB_NEAREST",
@@ -204,17 +243,19 @@ final class MiniCommands {
     /** The console command the block-setting mini-commands build (the block name is one word and adds no command). */
     static final String SETBLOCK_LINE = "execute at Player run setblock 0 0 0 stone replace";
 
-    /** Upper bound of every number in commands that hurt or heal (hearts are 2 points; BURN is seconds). */
-    static final Map<String, Double> CAPS = Map.of(
-            "DAMAGE", 40d, "DAMAGE_NO_KNOCKBACK", 40d, "HEAL", 40d, "REGAIN_HEALTH", 40d, "REGAIN HEALTH", 40d,
-            "REGAIN_FOOD", 20d, "REGAIN FOOD", 20d, "REGAIN_SATURATION", 20d, "REGAIN SATURATION", 20d, "BURN", 30d);
+    /**
+     * Upper bound of every number in commands that hurt or heal, by command name: {@code damage} for DAMAGE and
+     * DAMAGE_NO_KNOCKBACK, {@code heal} for HEAL and REGAIN_HEALTH, {@code food} for REGAIN_FOOD and REGAIN_SATURATION,
+     * {@code burnSeconds} for BURN (hearts are 2 points).
+     */
+    static Map<String, Double> caps(double damage, double heal, double food, double burnSeconds) {
+        return Map.of(
+                "DAMAGE", damage, "DAMAGE_NO_KNOCKBACK", damage, "HEAL", heal, "REGAIN_HEALTH", heal, "REGAIN HEALTH", heal,
+                "REGAIN_FOOD", food, "REGAIN FOOD", food, "REGAIN_SATURATION", food, "REGAIN SATURATION", food, "BURN", burnSeconds);
+    }
 
-    static final int MAX_DELAY_TICKS = 72_000;
-    static final int MAX_LOOP = 100;
-    static final int MAX_LINES = 64;
-    /** What a tool accepts per line; existing lines are classified up to MAX_CLASSIFY_LENGTH. */
-    static final int MAX_LINE_LENGTH = 512;
-    static final int MAX_CLASSIFY_LENGTH = 8192;
+    /** The default caps. */
+    static final Map<String, Double> CAPS = caps(40, 40, 20, 30);
 
     private static final Pattern DELAY_TICKS = Pattern.compile("(DELAY_TICK|DELAYTICK) (\\d{1,6})");
     private static final Pattern DELAY_SECONDS = Pattern.compile("DELAY (\\d{1,5})");
@@ -316,7 +357,8 @@ final class MiniCommands {
         if (raw == null) return bad("", "empty line");
         String s = raw.strip();
         if (s.isEmpty()) return bad(raw, "empty line");
-        if (s.length() > MAX_CLASSIFY_LENGTH) return bad(raw, "longer than " + MAX_CLASSIFY_LENGTH + " characters");
+        Policy policy = reg.policy();
+        if (s.length() > policy.maxClassifyLength()) return bad(raw, "longer than " + policy.maxClassifyLength() + " characters");
         if (s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0) return bad(raw, "a line break inside one line");
         if (s.contains("+++")) return bad(raw, "'+++' makes SCore split the line into several commands; use one line each");
         if (s.contains("//") && !s.contains("https://")) {
@@ -332,7 +374,7 @@ final class MiniCommands {
         }
         if (s.equalsIgnoreCase("ACTIONBAR OFF")) return bad(raw, "'ACTIONBAR OFF' only closes an 'ACTIONBAR ON' block, which is not allowed");
 
-        Line directive = directive(raw, s);
+        Line directive = directive(raw, s, policy);
         if (directive != null) return directive;
         for (String w : ANYWHERE) {
             if (s.contains(w)) return bad(raw, "contains '" + w.strip() + "', which SCore acts on anywhere in a line");
@@ -379,11 +421,11 @@ final class MiniCommands {
         if (s.contains("<+>")) return bad(raw, "'<+>' separates nested commands; it is not allowed here");
         // Checked before the allowlist: a mini-command that hands a command to the server is never storable from WRITE.
         List<Dispatch> dispatches = dispatches(best, rest);
-        if (!dispatches.isEmpty() || anyIn(best, CHAT) || anyIn(best, SETBLOCK_DISPATCHERS) || !anyIn(best, ALLOWED)) {
+        if (!dispatches.isEmpty() || anyIn(best, CHAT) || anyIn(best, SETBLOCK_DISPATCHERS) || !anyIn(best, policy.allowed())) {
             return new Line(raw, Verdict.DENIED, canonical, canonical + " is not on MMCP's WRITE allowlist (needs ei_activator_commands)", null,
                     dispatches);
         }
-        String argProblem = argumentProblem(best, rest, s);
+        String argProblem = argumentProblem(policy.caps(), best, rest, s);
         if (argProblem != null) return new Line(raw, Verdict.DENIED, canonical, argProblem, null);
         return new Line(raw, Verdict.ALLOWED, canonical, null, null);
     }
@@ -407,22 +449,24 @@ final class MiniCommands {
         }
     }
 
-    /** Whether every line is storable from WRITE, and the loop/random blocks are balanced. */
-    static List<Problem> problems(List<Line> lines) {
+    /** Whether every line is storable from WRITE (no longer than the policy's line length), and the loop/random blocks are balanced. */
+    static List<Problem> problems(Policy policy, List<Line> lines) {
         List<Problem> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             Line l = lines.get(i);
             if (!l.writable()) out.add(new Problem(i + 1, l.text(), l.reason()));
-            else if (l.text().strip().length() > MAX_LINE_LENGTH) out.add(new Problem(i + 1, null, "longer than " + MAX_LINE_LENGTH + " characters"));
+            else if (l.text().strip().length() > policy.maxLineLength()) {
+                out.add(new Problem(i + 1, null, "longer than " + policy.maxLineLength() + " characters"));
+            }
         }
         for (String p : blockProblems(lines)) out.add(new Problem(0, null, p));
         return out;
     }
 
     /** {@link #problems} as text, each with the line it is about. */
-    static List<String> writeProblems(List<Line> lines) {
+    static List<String> writeProblems(Policy policy, List<Line> lines) {
         List<String> out = new ArrayList<>();
-        for (Problem p : problems(lines)) out.add(p.format());
+        for (Problem p : problems(policy, lines)) out.add(p.format());
         return out;
     }
 
@@ -488,23 +532,24 @@ final class MiniCommands {
         return false;
     }
 
-    private static Line directive(String raw, String s) {
+    private static Line directive(String raw, String s, Policy policy) {
+        int maxDelay = policy.maxDelayTicks();
         Matcher m = DELAY_TICKS.matcher(s);
         if (m.matches()) {
             int t = Integer.parseInt(m.group(2));
-            return t > MAX_DELAY_TICKS ? bad(raw, "a delay longer than " + MAX_DELAY_TICKS + " ticks")
+            return t > maxDelay ? bad(raw, "a delay longer than " + maxDelay + " ticks")
                     : new Line(raw, Verdict.DIRECTIVE, "DELAYTICK", null, null);
         }
         m = DELAY_SECONDS.matcher(s);
         if (m.matches()) {
             int sec = Integer.parseInt(m.group(1));
-            return sec * 20L > MAX_DELAY_TICKS ? bad(raw, "a delay longer than " + MAX_DELAY_TICKS / 20 + " seconds")
+            return sec * 20L > maxDelay ? bad(raw, "a delay longer than " + maxDelay / 20 + " seconds")
                     : new Line(raw, Verdict.DIRECTIVE, "DELAY", null, null);
         }
         m = LOOP_START.matcher(s);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(2));
-            return n < 1 || n > MAX_LOOP ? bad(raw, "a loop count outside 1.." + MAX_LOOP)
+            return n < 1 || n > policy.maxLoop() ? bad(raw, "a loop count outside 1.." + policy.maxLoop())
                     : new Line(raw, Verdict.DIRECTIVE, "LOOP_START", null, null);
         }
         m = RANDOM_RUN.matcher(s);
@@ -596,20 +641,20 @@ final class MiniCommands {
     }
 
     /** The cap of a matched command: looked up under every name it has, not only the one the line used. */
-    static Double capFor(Cmd best) {
+    static Double capFor(Map<String, Double> caps, Cmd best) {
         Double cap = null;
         for (String n : best.names()) {
-            Double c = CAPS.get(n.toUpperCase(Locale.ROOT));
+            Double c = caps.get(n.toUpperCase(Locale.ROOT));
             if (c != null && (cap == null || c < cap)) cap = c;
         }
         return cap;
     }
 
     /** Argument checks for allowlisted commands; null when fine. */
-    private static String argumentProblem(Cmd best, String rest, String line) {
+    private static String argumentProblem(Map<String, Double> caps, Cmd best, String rest, String line) {
         String up = best.canonical().toUpperCase(Locale.ROOT);
         if (Checks.hasClickTag(line)) return "contains a click or insertion tag (shown text may not carry click actions)";
-        Double cap = capFor(best);
+        Double cap = capFor(caps, best);
         if (cap != null) {
             if (rest.contains("%")) return up + " amounts may not be placeholders at the WRITE tier (they are capped at " + fmt(cap) + ")";
             for (String tok : rest.strip().split("\\s+")) {

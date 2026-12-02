@@ -1,0 +1,39 @@
+# MMCP-LuckPerms settings (plugins/MMCP-LuckPerms/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+timeouts:
+  # How long to wait for LuckPerms to answer one request (load a user, save a change), in
+  # milliseconds. 1000 to 300000.
+  request-ms: 10000
+
+query:
+  # Nodes listed per section when luckperms_query gets no limit. 1 to 10000; never more than max-limit.
+  default-limit: 100
+  # Most nodes per section one luckperms_query may ask for. 1 to 10000.
+  max-limit: 500
+
+# What luckperms_edit (WRITE) refuses to grant, directly or through a parent group: privilege
+# escalation needs ADMIN (command_run with /lp). Wildcards ('*', 'x.*'), regex nodes (r=...) and
+# shorthand nodes (a.{b,c}) are always refused; the lists below add to that.
+guard:
+  # Every node starting with one of these is refused. Not case-sensitive.
+  protected-prefixes:
+    - luckperms.
+    - mmcp.
+  # These exact nodes are refused. Not case-sensitive.
+  escalating-nodes:
+    - minecraft.command.op
+    - minecraft.command.deop
+    - minecraft.command.stop
+    - minecraft.command.reload
+    - bukkit.command.reload
+    - bukkit.command.op
+    - minecraft.command.execute
+    - minecraft.command.function
+    - essentials.sudo
+    - essentials.sudo.exempt
+    - minecraft.commandblock

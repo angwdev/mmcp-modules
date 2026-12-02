@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.angw.mmcp.api.Addon;
+import net.angw.mmcp.api.AddonConfig;
 import net.angw.mmcp.api.AddonServices;
 import net.angw.mmcp.api.MmcpApi;
 import net.angw.mmcp.api.Args;
@@ -84,16 +85,18 @@ public final class SentinelModule implements Addon {
                                 Actions on a Citizens NPC: enable (add the Sentinel trait); add_target / remove_target / add_ignore / \
                                 remove_ignore / add_avoid / remove_avoid {value} using Sentinel's target syntax (monsters, \
                                 players, npcs, zombie, player:NAME, ...); stats {health?, damage?, armor?, range?, attack_rate_ticks?, \
-                                respawn_seconds?, invincible?, speed?}; guard {player}; unguard.""")
+                                respawn_seconds?, invincible?, speed?}; guard {player}; unguard. The highest health, damage, \
+                                range, attack rate, respawn time and speed are set in the module's config.yml (by default \
+                                2048, 1000, 200, 2000 ticks, 86400 s, 10).""")
                         .schema(Schema.object()
                                 .req("id", Schema.integer("Citizens NPC id"))
                                 .req("action", Schema.enumOf("Action", EDIT))
                                 .prop("value", Schema.string("Target expression"))
-                                .prop("health", Schema.number(null).range(1, 2048)).prop("damage", Schema.number(null).range(-1, 1000))
-                                .prop("armor", Schema.number(null).range(-1, 1)).prop("range", Schema.number(null).range(1, 200))
-                                .prop("attack_rate_ticks", Schema.integer(null).range(1, 2000))
-                                .prop("respawn_seconds", Schema.integer(null).range(-1, 86400))
-                                .prop("invincible", Schema.bool(null)).prop("speed", Schema.number(null).range(0, 10))
+                                .prop("health", Schema.number(null).min(1)).prop("damage", Schema.number("-1 = automatic").min(-1))
+                                .prop("armor", Schema.number(null).range(-1, 1)).prop("range", Schema.number(null).min(1))
+                                .prop("attack_rate_ticks", Schema.integer(null).min(1))
+                                .prop("respawn_seconds", Schema.integer("-1 = never").min(-1))
+                                .prop("invincible", Schema.bool(null)).prop("speed", Schema.number(null).min(0))
                                 .prop("player", Schema.string(null)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
@@ -117,8 +120,35 @@ public final class SentinelModule implements Addon {
         return m;
     }
 
+    /**
+     * The stats limits from the module's config.yml (plugins/MMCP-Sentinel/config.yml), read per call so /mmcp reload
+     * applies. Checked before any change, so a refused call changes nothing.
+     */
+    private void checkStats(Args a) {
+        AddonConfig c = s.config();
+        numberIn(a, "health", 1, c.getDouble("stats.max-health", 2048, 1, 1_000_000));
+        numberIn(a, "damage", -1, c.getDouble("stats.max-damage", 1000, 0, 1_000_000));
+        numberIn(a, "range", 1, c.getDouble("stats.max-range", 200, 1, 1000));
+        a.intIn("attack_rate_ticks", 1, 1, c.getInt("stats.max-attack-rate-ticks", 2000, 1, 72_000));
+        a.intIn("respawn_seconds", 0, -1, c.getInt("stats.max-respawn-seconds", 86_400, 1, 31_536_000));
+        numberIn(a, "speed", 0, c.getDouble("stats.max-speed", 10, 0, 100));
+    }
+
+    private static void numberIn(Args a, String name, double min, double max) {
+        if (!a.has(name)) return;
+        double v = a.number(name);
+        if (!(v >= min && v <= max)) {
+            throw ToolError.invalid("'" + name + "' must be between " + num(min) + " and " + num(max) + " (got " + num(v) + ")");
+        }
+    }
+
+    private static String num(double d) {
+        return d == Math.rint(d) && Math.abs(d) < 1e15 ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", EDIT);
+        if (action.equals("stats")) checkStats(a);
         return ToolResult.of(s.sync(() -> {
             NPC n = npc(a);
             if (n.getOwningRegistry() != CitizensAPI.getNPCRegistry()) throw ToolError.invalid("Only server NPCs, not MMCP agent bodies");

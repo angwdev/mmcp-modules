@@ -26,9 +26,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * OfflinePlayer, on the main thread.
  */
 public final class VaultModule implements Addon {
-    private static final double MAX_AMOUNT = 1e12;
     private AddonServices s;
-
 
     @Override
     public String id() {
@@ -92,7 +90,7 @@ public final class VaultModule implements Addon {
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Change", "deposit", "withdraw"))
                                 .req("player", Schema.string("Player name or UUID"))
-                                .req("amount", Schema.number("Positive amount").min(0.01).max(MAX_AMOUNT)))
+                                .req("amount", Schema.number("Positive amount (the server sets the largest allowed; 1e12 by default)").min(0.01)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
     }
@@ -131,7 +129,8 @@ public final class VaultModule implements Addon {
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("deposit", "withdraw"));
         double amount = a.number("amount");
-        if (!(amount > 0) || amount > MAX_AMOUNT) throw ToolError.invalid("amount must be > 0 and ≤ " + MAX_AMOUNT);
+        double max = s.config().getDouble("limits.max-amount", 1e12, 0.01, 1e15);
+        if (!(amount > 0) || amount > max) throw ToolError.invalid("amount must be > 0 and ≤ " + max);
         return ToolResult.of(s.sync(() -> {
             Economy e = economy();
             OfflinePlayer p = s.player(a.string("player"));

@@ -38,11 +38,14 @@ final class DenizenHost {
     private static final Pattern BUILD = Pattern.compile("(?i)build\\s*(\\d+)");
 
     final AddonServices s;
+    /** The module's config.yml; read at each use. */
+    final Settings cfg;
     private volatile Meta meta;
     private final Properties pack = new Properties();
 
     DenizenHost(AddonServices s) {
         this.s = s;
+        this.cfg = new Settings(s.config());
         try (InputStream in = DenizenHost.class.getResourceAsStream("/mmcp/docs/pack.properties")) {
             if (in != null) pack.load(in);
         } catch (IOException e) {
@@ -149,6 +152,7 @@ final class DenizenHost {
      */
     ScriptChecker checker(String ownFile) throws Exception {
         Meta m = meta();
+        ScriptChecker.Limits limits = cfg.checkerLimits();
         return s.sync(() -> {
             Set<String> scripts = new HashSet<>();
             for (Map.Entry<String, List<String>> e : loadedScriptsByFile().entrySet()) {
@@ -164,7 +168,7 @@ final class DenizenHost {
                 String low = b.toLowerCase(Locale.ROOT);
                 if (!m.isTagBase(low)) bases.add(low);
             }
-            return new ScriptChecker(m, scripts, commands, bases);
+            return new ScriptChecker(m, scripts, commands, bases, limits);
         });
     }
 
@@ -195,8 +199,11 @@ final class DenizenHost {
             return out;
         }
 
-        /** For a tool result: load errors and warnings (all wrapped as untrusted), focused on {@code names}. */
-        Map<String, Object> describe(List<String> names) {
+        /**
+         * For a tool result: load errors and warnings (all wrapped as untrusted), focused on {@code names}; at most
+         * {@code warningsListed} warnings and {@code otherErrorsListed} errors from other files.
+         */
+        Map<String, Object> describe(List<String> names, int warningsListed, int otherErrorsListed) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("reload_ms", millis);
             if (!debugEnabled) {
@@ -210,9 +217,11 @@ final class DenizenHost {
             m.put("errors_total", errs.size());
             m.put("errors_here", wrap(about.stream().filter(DebugText::isError).toList()));
             List<String> warns = warnings();
-            if (!warns.isEmpty()) m.put("warnings", wrap(warns.size() > 20 ? warns.subList(0, 20) : warns));
+            if (!warns.isEmpty() && warningsListed > 0) m.put("warnings", wrap(warns.subList(0, Math.min(warningsListed, warns.size()))));
             List<String> other = errs.stream().filter(e -> !about.contains(e)).toList();
-            if (!other.isEmpty()) m.put("errors_elsewhere", wrap(other.size() > 10 ? other.subList(0, 10) : other));
+            if (!other.isEmpty() && otherErrorsListed > 0) {
+                m.put("errors_elsewhere", wrap(other.subList(0, Math.min(otherErrorsListed, other.size()))));
+            }
             if (dropped > 0) m.put("lines_dropped", dropped);
             return m;
         }
@@ -226,8 +235,8 @@ final class DenizenHost {
 
     /** Reloads every script now, capturing Denizen's debug output (load errors and warnings). Any thread. */
     Reload reload() throws Exception {
+        DebugText.Sink sink = cfg.debugSink();
         return s.sync(() -> {
-            DebugText.Sink sink = new DebugText.Sink();
             Consumer<String> prev = DebugInternals.specialBackupSender;
             long t0 = System.nanoTime();
             DebugInternals.specialBackupSender = sink;

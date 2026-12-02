@@ -55,7 +55,7 @@ class EiCorpusTest {
             // An edit of a modelled field keeps everything else.
             Map<String, Object> copy = ItemModel.deepCopy(y);
             if (y.get("name") != null) {
-                ItemModel.apply(copy, ModelTest.args("glow", !Boolean.TRUE.equals(y.get("glow"))), ItemModel.Names.ANY);
+                ItemModel.apply(copy, ModelTest.args("glow", !Boolean.TRUE.equals(y.get("glow"))), ItemModel.Names.ANY, ItemModel.Limits.DEFAULTS);
                 copy.put("glow", y.get("glow"));
                 if (y.get("glow") == null) copy.remove("glow");
                 assertEquals(y, copy, "edit kept other keys: " + p);

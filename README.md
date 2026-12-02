@@ -17,6 +17,11 @@ Turn one off without removing the jar with `disabled-addons: [<id>]` in MMCP's `
 `/mmcp reload`. A module keeps its own files in `plugins/MMCP-<Name>/`; backups of the plugin data it
 changes go to `plugins/MMCP/backups/<id>/`.
 
+Each module's limits, timeouts and lists are settings in `plugins/MMCP-<Name>/config.yml` (every key with its
+default and range in a comment), written on the module's first start and read again on `/mmcp reload`. The
+defaults are the values the modules used before they had settings. A newer jar adds its new keys and keeps your
+values. Needs MMCP 0.2.0 or later (API 1.4).
+
 ## Modules
 
 ᴬ ADMIN, ᴰ DESTRUCTIVE (two-step); everything else is READ (`*_query`, …) or WRITE.

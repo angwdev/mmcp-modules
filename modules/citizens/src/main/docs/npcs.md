@@ -23,6 +23,10 @@ Templates set an NPC up for a job:
 | `greeter` | Looks at players and speaks the `text` lines to anyone who comes close. |
 | `quest_giver` | Looks at players, a yellow "!" above its name, speaks the `text` lines when clicked. |
 
+These are the defaults. The server owner can change what each template sets up, and the lines a
+greeter or quest giver says when no `text` is given, under `templates:` in
+`plugins/MMCP-Citizens/config.yml`.
+
 ## Editing
 
 `npc_edit {action, id, ...}` changes one thing per call:
@@ -57,7 +61,8 @@ of in chat.
 
 - `linear`: the NPC walks `points` in order, then starts again from the first. With `cycle: true` it
   walks back the way it came instead. Points stay in the NPC's world and may be at most 128 blocks
-  apart; put points in between for longer routes.
+  apart (`waypoints.max-leg`), 64 points at most (`waypoints.max-points`); put points in between for
+  longer routes.
 - `wander`: it roams within `x_range` blocks sideways and `y_range` up and down of where it is.
 - `none`: it stands still.
 

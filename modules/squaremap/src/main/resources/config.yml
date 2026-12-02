@@ -1,0 +1,28 @@
+# MMCP-squaremap settings (plugins/MMCP-squaremap/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# MMCP's layer on the web map. squaremap shows a change at its next marker update.
+layer:
+  # Name in the web map's layer list. Empty = MMCP.
+  label: MMCP
+  # Whether the layer can be turned on and off in the layer list.
+  show-controls: true
+  # Whether the layer starts hidden when someone opens the map.
+  default-hidden: false
+  # Position in the layer list (lower comes first). 0 to 10000.
+  priority: 50
+  # Drawing order against other layers (higher is drawn on top). 0 to 10000.
+  z-index: 250
+
+# Limits for squaremap_edit.
+markers:
+  # Largest circle radius, in blocks. 1 to 30000000.
+  max-radius: 100000
+  # Most corners one polygon may have. 3 to 10000.
+  max-polygon-points: 500
+  # Longest tooltip, in characters. 1 to 10000.
+  max-tooltip-length: 300

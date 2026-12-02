@@ -68,14 +68,16 @@ public final class EiAddon implements Addon {
     public Map<String, Object> status() {
         Map<String, Object> m = new LinkedHashMap<>();
         List<ExecutableItem> all = Ei.manager().getAllObjects();
+        Settings settings = ei.settings();
+        String folder = "/items/" + settings.itemsFolder() + "/";
         int mine = 0;
         for (ExecutableItem it : all) {
-            if (it.getPath() != null && it.getPath().replace('\\', '/').contains("/items/mmcp/")) mine++;
+            if (it.getPath() != null && it.getPath().replace('\\', '/').contains(folder)) mine++;
         }
         m.put("items", all.size());
         m.put("mmcp_items", mine);
         m.put("premium", Ei.premium());
-        m.put("write_allowlist", MiniCommands.ALLOWED.size() + " mini-command names");
+        m.put("write_allowlist", settings.lines().allowed().size() + " mini-command names");
         return m;
     }
 }

@@ -1,0 +1,33 @@
+# MMCP-CoreProtect settings (plugins/MMCP-CoreProtect/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+limits:
+  # How far back a lookup, rollback or restore may reach, in seconds (2592000 = 30 days).
+  # 60 to 315360000 (10 years).
+  max-time-seconds: 2592000
+  # Largest radius around x/y/z for a lookup, rollback or restore, in blocks. 1 to 10000.
+  # Rollbacks always need a radius, so this also caps how much one rollback can touch.
+  max-radius: 100
+
+lookup:
+  # How far back coreprotect_query looks when time_seconds is not given, in seconds.
+  # 1 to 315360000; never more than max-time-seconds.
+  default-time-seconds: 86400
+  # Rows per page when limit is not given. 1 to 10000; never more than max-page-size.
+  default-page-size: 50
+  # Most rows one page may ask for. 1 to 10000.
+  max-page-size: 500
+  # How long to wait for CoreProtect's database to answer a lookup, in milliseconds. 1000 to 600000.
+  timeout-ms: 30000
+
+rollback:
+  # Logged block changes the rollback preview counts at most; above it the count shows "+".
+  # 100 to 1000000.
+  preview-rows: 5000
+  # How long to wait for a rollback or restore to finish, in milliseconds. 1000 to 3600000.
+  # A rollback that takes longer keeps running; the call reports that it may still complete.
+  timeout-ms: 120000

@@ -86,7 +86,7 @@ public final class DecentHologramsModule implements Addon {
                                 .req("action", Schema.enumOf("Action", EDIT))
                                 .req("name", Schema.string(null))
                                 .prop("location", loc)
-                                .prop("lines", Schema.array(Schema.string(null).maxLength(512), null).maxItems(32))
+                                .prop("lines", Schema.array(Schema.string(null), "The server sets the most lines and line length: 32 and 512 by default"))
                                 .prop("page", Schema.integer(null).min(0)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
@@ -131,9 +131,13 @@ public final class DecentHologramsModule implements Addon {
         return new Location(w, l.number("x"), l.number("y"), l.number("z"));
     }
 
-    private static List<String> lines(Args a) {
+    private List<String> lines(Args a) {
         List<String> ls = a.stringList("lines");
+        int maxLines = s.config().getInt("lines.max-lines", 32, 1, 1000);
+        int maxLength = s.config().getInt("lines.max-length", 512, 1, 10_000);
+        if (ls.size() > maxLines) throw ToolError.invalid("At most " + maxLines + " lines (got " + ls.size() + ")");
         for (String l : ls) {
+            if (l.length() > maxLength) throw ToolError.invalid("Lines are at most " + maxLength + " characters");
             String low = l.toLowerCase(Locale.ROOT);
             if (low.contains("run_command") || low.startsWith("#command")) {
                 throw new ToolError(ErrorCode.TIER_DENIED, "Lines that run commands need ADMIN.");

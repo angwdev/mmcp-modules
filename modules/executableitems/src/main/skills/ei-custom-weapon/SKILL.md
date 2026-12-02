@@ -22,7 +22,7 @@ arguments:
      (players; that is PvP, ask if unsure). Each needs its own activator.
    - On right-click: `PLAYER_RIGHT_CLICK` with `player_commands`, e.g. `DASH`, `LAUNCH projectile:ARROW`.
    - Add `cooldown_seconds` to anything strong.
-   - Only allowlisted mini-commands work here (`ei_query {action: "schema", section: "mini_commands"}`): `DAMAGE` (up to 40),
+   - Only allowlisted mini-commands work here (`ei_query {action: "schema", section: "mini_commands"}`): `DAMAGE` (up to 40 by default; `write_caps` in that reply),
      `PARTICLE`, `BURN`, `STUN_ENABLE`, `GLOWING`, `JUMP`, `SEND_MESSAGE`, `ACTIONBAR`, `DELAYTICK`... Check the syntax in the
      template column; many take `key:value` settings.
 4. **Read the result** (`item` in the reply; `ei_query get` later). Each activator line shows how SCore will treat it.

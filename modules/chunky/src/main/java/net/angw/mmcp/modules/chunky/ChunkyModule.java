@@ -134,7 +134,7 @@ public final class ChunkyModule implements Addon {
                                 .req("action", Schema.enumOf("Action", "start", "pause", "continue", "cancel", "border_set", "border_remove"))
                                 .req("world", Schema.string(null))
                                 .prop("center_x", Schema.number(null)).prop("center_z", Schema.number(null))
-                                .prop("radius", Schema.number(null).range(16, 100000))
+                                .prop("radius", Schema.number("Blocks (the server sets the range, 16 to 100000 by default)"))
                                 .prop("shape", Schema.enumOf("Shape", "square", "circle"))
                                 .prop("pattern", Schema.enumOf("Pattern", "concentric", "loop", "spiral", "region")))
                         .effect(Effect.WRITE)
@@ -166,6 +166,17 @@ public final class ChunkyModule implements Addon {
         return ToolResult.of(m);
     }
 
+    /** The radius argument within the configured range (read per call, so /mmcp reload applies). */
+    private double radius(Args a) {
+        double r = a.number("radius");
+        double min = s.config().getDouble("radius.min", 16, 1, 30_000_000);
+        double max = Math.max(min, s.config().getDouble("radius.max", 100_000, 1, 30_000_000));
+        if (!(r >= min && r <= max)) {
+            throw ToolError.invalid("'radius' must be between " + Values.round(min) + " and " + Values.round(max) + " (got " + r + ")");
+        }
+        return r;
+    }
+
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("start", "pause", "continue", "cancel", "border_set", "border_remove"));
         return ToolResult.of(s.sync(() -> {
@@ -178,7 +189,7 @@ public final class ChunkyModule implements Addon {
             switch (action) {
                 case "start" -> {
                     if (api.isRunning(wn)) throw ToolError.invalid("A task is already running in " + wn);
-                    double r = a.number("radius");
+                    double r = radius(a);
                     boolean ok = api.startTask(wn, a.optString("shape", "square"), a.optDouble("center_x", 0), a.optDouble("center_z", 0),
                             r, r, a.optString("pattern", "concentric"));
                     m.put("started", ok);
@@ -194,7 +205,7 @@ public final class ChunkyModule implements Addon {
                     Bukkit.dispatchCommand(console, "chunky world " + wn);
                     if (action.equals("border_set")) {
                         Bukkit.dispatchCommand(console, String.format(Locale.ROOT, "chunky center %.1f %.1f", a.number("center_x"), a.number("center_z")));
-                        Bukkit.dispatchCommand(console, String.format(Locale.ROOT, "chunky radius %.1f", a.number("radius")));
+                        Bukkit.dispatchCommand(console, String.format(Locale.ROOT, "chunky radius %.1f", radius(a)));
                         Bukkit.dispatchCommand(console, "chunky shape " + a.optString("shape", "square"));
                         Bukkit.dispatchCommand(console, "chunky border add");
                     } else {

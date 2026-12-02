@@ -1,0 +1,12 @@
+# MMCP-ChatControl settings (plugins/MMCP-ChatControl/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+# The agent chat channel itself is set in MMCP's config (agent.chat).
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+messages:
+  # Longest message chatcontrol_edit may send, and chatcontrol_query action=check may test, in
+  # characters. 1 to 10000.
+  max-length: 500

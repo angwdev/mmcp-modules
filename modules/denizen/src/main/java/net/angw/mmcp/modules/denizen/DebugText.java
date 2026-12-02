@@ -9,12 +9,14 @@ import java.util.regex.Pattern;
 final class DebugText {
     private static final Pattern COLOR = Pattern.compile("§[0-9a-fk-orx]", Pattern.CASE_INSENSITIVE);
     private static final Pattern MARKUP = Pattern.compile("<(FORCE_ALIGN|[A-Z]{1,2})>");
-    static final int MAX_LINES = 300;
-    static final int MAX_LINE = 1000;
+    /** Defaults of debug.max-lines and debug.max-line-length in the module's config.yml. */
+    static final int DEFAULT_MAX_LINES = 300;
+    static final int DEFAULT_MAX_LINE = 1000;
 
     private DebugText() {}
 
-    static String clean(String raw) {
+    /** One plain line, cut to {@code maxLine} characters. */
+    static String clean(String raw, int maxLine) {
         String s = COLOR.matcher(raw).replaceAll("");
         s = MARKUP.matcher(s).replaceAll("");
         s = s.replace(' ', ' ');
@@ -26,7 +28,7 @@ final class DebugText {
             b.append(t);
         }
         String out = b.toString();
-        return out.length() > MAX_LINE ? out.substring(0, MAX_LINE) + "…" : out;
+        return out.length() > maxLine ? out.substring(0, maxLine) + "…" : out;
     }
 
     /** Decorative lines (queue boxes) carry nothing. */
@@ -44,17 +46,24 @@ final class DebugText {
         return clean.toLowerCase(Locale.ROOT).contains("warning");
     }
 
-    /** A bounded, thread-safe sink for captured lines. */
+    /** A bounded, thread-safe sink for captured lines: at most {@code maxLines} lines of {@code maxLine} characters. */
     static final class Sink implements java.util.function.Consumer<String> {
         private final List<String> lines = new ArrayList<>();
+        private final int maxLines;
+        private final int maxLine;
         private int dropped;
+
+        Sink(int maxLines, int maxLine) {
+            this.maxLines = maxLines;
+            this.maxLine = maxLine;
+        }
 
         @Override
         public synchronized void accept(String raw) {
             if (raw == null) return;
-            String c = clean(raw);
+            String c = clean(raw, maxLine);
             if (decorative(c)) return;
-            if (lines.size() >= MAX_LINES) {
+            if (lines.size() >= maxLines) {
                 dropped++;
                 return;
             }

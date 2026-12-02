@@ -30,9 +30,11 @@ import net.angw.mmcp.api.Untrusted;
 final class FlagTools {
     private static final Pattern FLAG_NAME = Pattern.compile("[A-Za-z0-9_.\\-]{1,100}");
     private final AddonServices s;
+    private final Settings cfg;
 
-    FlagTools(AddonServices s) {
+    FlagTools(AddonServices s, Settings cfg) {
         this.s = s;
+        this.cfg = cfg;
     }
 
     private AbstractFlagTracker tracker(Args a) {
@@ -66,13 +68,13 @@ final class FlagTools {
                         .handler(this::query),
                 ToolDef.builder("denizen_edit")
                         .title("Denizen: set flags")
-                        .description("Sets or removes a Denizen flag on a player (player given) or the server: set {flag, value, expire_seconds?}, remove {flag}. Values are stored as plain text. Running scripts needs ADMIN (command_run).")
+                        .description("Sets or removes a Denizen flag on a player (player given) or the server: set {flag, value, expire_seconds?}, remove {flag}. Values are stored as plain text (at most 4000 characters, expiry at most ten years, by default; flags.* in the module's config.yml). Running scripts needs ADMIN (command_run).")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "set", "remove"))
                                 .req("flag", Schema.string(null))
                                 .prop("player", Schema.string(null))
-                                .prop("value", Schema.string(null).maxLength(4000))
-                                .prop("expire_seconds", Schema.integer(null).range(1, 315_360_000)))
+                                .prop("value", Schema.string(null))
+                                .prop("expire_seconds", Schema.integer(null).min(1)))
                         .effect(Effect.WRITE)
                         .handler(this::edit));
     }
@@ -102,6 +104,11 @@ final class FlagTools {
 
     private ToolResult edit(Args a, CallContext ctx) throws Exception {
         String action = a.action("action", List.of("set", "remove"));
+        if (action.equals("set")) {
+            int maxValue = cfg.flagMaxValueLength();
+            if (a.has("value") && a.string("value").length() > maxValue) throw ToolError.invalid("'value' is longer than " + maxValue + " characters");
+            a.intIn("expire_seconds", 1, 1, cfg.flagMaxExpireSeconds());
+        }
         return ToolResult.of(s.sync(() -> {
             UUID player = a.has("player") ? s.player(a.string("player")).getUniqueId() : null;
             if (player != null) ctx.requireOwner(player, "flags");

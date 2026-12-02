@@ -11,12 +11,13 @@ list with their syntax and tier.
 ## WRITE tier (`ei_activator`)
 
 Allowed: messages (chat, action bar, boss bar), particles, swing and break animations, glowing, dashes, jumps and
-projectile launches, damage and healing up to a cap (40 points of damage or health, 20 of food), burning (up to 30
-seconds), stun, the item's own look (name, lore, colour, model, durability), cooldowns, and the delay, loop and random
+projectile launches, damage and healing up to a cap (by default 40 points of damage or health, 20 of food; `write-caps.*`
+in the module's config.yml), burning (up to 30 seconds by default, `write-caps.burn-seconds`), stun, the item's own look (name, lore, colour, model, durability), cooldowns, and the delay, loop and random
 directives. Also teleports, spawning entities (`SPAWN_ENTITY`, with no cap on the amount), lightning and explosions,
 adding enchantments or attributes, area mining and farming (`MINEINCUBE`, `VEIN_BREAKER`, `SMELT`...), gravity and
 invulnerability changes, opening the ender chest and changing the material: the server owner chose to allow these at
-the WRITE tier. Message text may not carry click tags. Capped amounts may not be placeholders, and they are read the
+the WRITE tier (`write-allowlist.caution-group: false` in the module's config.yml moves this group to ADMIN, and
+`write-allowlist.add` and `write-allowlist.remove` change single names). Message text may not carry click tags. Capped amounts may not be placeholders, and they are read the
 way SCore reads them: `4e2`, `+100`, `100d` and `0x1p9` are numbers too and count against the cap; `NaN` and
 `Infinity` are refused.
 

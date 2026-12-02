@@ -24,7 +24,7 @@ import org.bukkit.OfflinePlayer;
 
 /** PlaceholderAPI: parse placeholders for a player, list expansions. Main thread. */
 public final class PlaceholderModule implements Addon {
-    /** Expansions that evaluate code: refused (code execution is not READ). */
+    /** Default for guard.code-expansions: expansions that evaluate code, refused (code execution is not READ). */
     private static final List<String> CODE_EXPANSIONS = List.of("javascript", "js", "jsexpansion", "groovy");
     private AddonServices s;
 
@@ -66,7 +66,7 @@ public final class PlaceholderModule implements Addon {
                         refused. Results are untrusted.""")
                 .schema(Schema.object()
                         .req("action", Schema.enumOf("Action", "parse", "expansions"))
-                        .prop("text", Schema.string("Text containing %placeholders%").maxLength(2000))
+                        .prop("text", Schema.string("Text containing %placeholders% (the server sets the max length, 2000 by default)"))
                         .prop("player", Schema.string("Player name or UUID")))
                 .effect(Effect.READ)
                 .handler(this::run));
@@ -89,8 +89,11 @@ public final class PlaceholderModule implements Addon {
                 return m;
             }
             String text = a.string("text");
+            int max = s.config().getInt("parse.max-length", 2000, 1, 100_000);
+            if (text.length() > max) throw ToolError.invalid("'text' is longer than " + max + " characters");
             String lower = text.toLowerCase(Locale.ROOT);
-            for (String c : CODE_EXPANSIONS) {
+            for (String expansion : s.config().getStringList("guard.code-expansions", CODE_EXPANSIONS)) {
+                String c = expansion.toLowerCase(Locale.ROOT);
                 if (lower.contains("%" + c + "_") || lower.contains("{" + c + "_")) {
                     throw new ToolError(ErrorCode.TIER_DENIED, "The " + c + " expansion evaluates code and is not available through MMCP.");
                 }

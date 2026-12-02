@@ -58,9 +58,18 @@ public final class ScriptChecker {
     private static final Pattern SCRIPT_NAME_CHARS = Pattern.compile("[a-z0-9_]+");
     private static final Set<String> ARG_PREFIXES_NOT_COUNTED = Set.of("save:", "if:", "player:", "npc:");
     private static final Set<String> RUN_OPTIONS = Set.of("instant", "instantly", "local", "locally");
-    private static final int MAX_FINDINGS = 200;
-    /** Tags inside tag parameters are followed this deep; real scripts stay in single digits. */
-    private static final int MAX_TAG_DEPTH = 32;
+
+    /**
+     * How much a check lists and follows: at most {@code maxFindings} findings (the counts still cover all), and tags
+     * inside tag parameters followed {@code maxTagDepth} deep (real scripts stay in single digits).
+     */
+    public record Limits(int maxFindings, int maxTagDepth) {
+        public static final Limits DEFAULTS = new Limits(200, 32);
+
+        public Limits {
+            if (maxFindings < 1 || maxTagDepth < 1) throw new IllegalArgumentException("limits must be at least 1");
+        }
+    }
 
     private static Kind kind(String req, String bad, String values, String lists, String scripts, boolean strict, boolean random) {
         return new Kind(set(req), set(bad), set(values), set(lists), set(scripts), strict, random);
@@ -77,6 +86,7 @@ public final class ScriptChecker {
     private final Set<String> extraCommands;
     private final Set<String> extraTagBases;
     private final Pattern objectNotation;
+    private final Limits limits;
     private final List<Finding> findings = new ArrayList<>();
     private int tooDeepLine;
 
@@ -94,7 +104,13 @@ public final class ScriptChecker {
      * @param extraTagBases tag bases registered on the server but not in the meta
      */
     public ScriptChecker(Meta meta, Set<String> knownScripts, Set<String> extraCommands, Set<String> extraTagBases) {
+        this(meta, knownScripts, extraCommands, extraTagBases, Limits.DEFAULTS);
+    }
+
+    /** @param limits how many findings are listed and how deep nested tags are followed */
+    public ScriptChecker(Meta meta, Set<String> knownScripts, Set<String> extraCommands, Set<String> extraTagBases, Limits limits) {
         this.meta = meta;
+        this.limits = limits;
         this.knownScripts = knownScripts;
         this.extraCommands = extraCommands;
         this.extraTagBases = extraTagBases;
@@ -108,7 +124,8 @@ public final class ScriptChecker {
 
     /**
      * The result of a check: findings sorted by line, and the script containers the file defines. The counts cover
-     * every finding; {@code findings} holds at most 200 of them, the most severe first chosen, and {@code truncated}
+     * every finding; {@code findings} holds at most {@link Limits#maxFindings()} of them (200 by default), the most
+     * severe first chosen, and {@code truncated}
      * says how many were left out.
      */
     public record Result(List<Finding> findings, List<String> scripts, int errors, int warnings, int minor, int truncated) {
@@ -137,13 +154,14 @@ public final class ScriptChecker {
                 default -> m++;
             }
         }
-        int truncated = Math.max(0, findings.size() - MAX_FINDINGS);
+        int max = limits.maxFindings();
+        int truncated = Math.max(0, findings.size() - max);
         List<Finding> out = findings;
         if (truncated > 0) {
             // Too many to list: keep errors before warnings before minor ones (each in line order), then show by line.
             List<Finding> bySeverity = new ArrayList<>(findings);
             bySeverity.sort(Comparator.comparingInt(ScriptChecker::rank));
-            out = new ArrayList<>(bySeverity.subList(0, MAX_FINDINGS));
+            out = new ArrayList<>(bySeverity.subList(0, max));
             out.sort(Comparator.comparingInt(Finding::line));
         }
         return new Result(List.copyOf(out), names, e, w, m, truncated);
@@ -532,12 +550,12 @@ public final class ScriptChecker {
         }
     }
 
-    /** @param nesting how many tag parameters or fallbacks this text is inside; past {@link #MAX_TAG_DEPTH} it is not followed */
+    /** @param nesting how many tag parameters or fallbacks this text is inside; past {@link Limits#maxTagDepth()} it is not followed */
     private void argument(int line, String arg, Context ctx, boolean isCommand, int nesting) {
-        if (nesting > MAX_TAG_DEPTH) {
+        if (nesting > limits.maxTagDepth()) {
             if (tooDeepLine != line) {
                 tooDeepLine = line;
-                add(Finding.warning(line, "tag_too_deep", "Tags are nested more than " + MAX_TAG_DEPTH + " deep; the inner ones were not checked."));
+                add(Finding.warning(line, "tag_too_deep", "Tags are nested more than " + limits.maxTagDepth() + " deep; the inner ones were not checked."));
             }
             return;
         }

@@ -36,10 +36,11 @@ final class Checks {
 
     /**
      * {@code mypet_edit} gives XP, levels, health and food for free: an operator's tool. An in-game task below ADMIN may
-     * only rename (its own pets); the rest would let a player level their pet by asking the agent.
+     * only use the actions in {@code allowed} ({@code agent-tasks.edit-actions}, by default only rename, on its own
+     * pets); the rest would let a player level their pet by asking the agent.
      */
-    static void requireOperator(CallContext ctx, String action) {
-        if (!limitedInGame(ctx) || action.equals("rename")) return;
+    static void requireOperator(CallContext ctx, String action, List<String> allowed) {
+        if (!limitedInGame(ctx) || allowed.contains(action)) return;
         throw new ToolError(ErrorCode.FORBIDDEN, "mypet_edit " + action + " is an operator action; an in-game task cannot use it.",
                 "Pets level up by playing. Use mypet_command for what an owner can do (call, behaviour, rename).");
     }
@@ -119,6 +120,24 @@ final class Checks {
         return want;
     }
 
+    // ------------------------------------------------------------------ edit amounts
+
+    /** XP for add_xp: at least 0.01 and at most {@code max} ({@code edit.max-add-xp}). */
+    static double xp(double v, double max) {
+        if (!(v >= 0.01) || v > max) throw ToolError.invalid("'xp' must be between 0.01 and " + plain(max));
+        return v;
+    }
+
+    /** A level for set_level: 1 to {@code max} ({@code edit.max-level}); MyPet's own level cap is checked separately. */
+    static int level(int v, int max) {
+        if (v < 1 || v > max) throw ToolError.invalid("'level' must be between 1 and " + max);
+        return v;
+    }
+
+    private static String plain(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
+    }
+
     // ------------------------------------------------------------------ names
 
     /** The tags MyPet renders in pet names (its sanitised MiniMessage: colours, decorations, reset, gradient, rainbow). */
@@ -129,11 +148,12 @@ final class Checks {
 
     /**
      * A new pet name: one line, only the tags MyPet itself renders (no click, hover or insertion tags: other plugins
-     * may show the name with a full MiniMessage parser), at most {@code maxVisible} characters once tags are removed.
+     * may show the name with a full MiniMessage parser), at most {@code maxVisible} characters once tags are removed and
+     * {@code maxLength} with them.
      */
-    static String petName(String raw, int maxVisible) {
+    static String petName(String raw, int maxVisible, int maxLength) {
         if (raw == null || raw.isBlank()) throw ToolError.invalid("'name' must not be empty");
-        if (raw.length() > 256) throw ToolError.invalid("'name' is longer than 256 characters");
+        if (raw.length() > maxLength) throw ToolError.invalid("'name' is longer than " + maxLength + " characters");
         if (raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0) throw ToolError.invalid("'name' must be one line");
         if (raw.indexOf('§') >= 0) throw ToolError.invalid("'name' may not use § codes; use MiniMessage colours like <red>");
         Matcher m = TAG.matcher(raw);

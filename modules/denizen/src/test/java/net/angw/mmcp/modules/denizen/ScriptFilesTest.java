@@ -67,13 +67,35 @@ class ScriptFilesTest {
     @Test
     void debugTextIsCleaned() {
         assertEquals("ERROR in script 'x' unknown command NARRATT",
-                DebugText.clean("§cERROR§f in script 'x'\n<FORCE_ALIGN>unknown command §eNARRATT"));
-        assertTrue(DebugText.decorative(DebugText.clean("§d+----------------+")));
+                DebugText.clean("§cERROR§f in script 'x'\n<FORCE_ALIGN>unknown command §eNARRATT", DebugText.DEFAULT_MAX_LINE));
+        assertTrue(DebugText.decorative(DebugText.clean("§d+----------------+", DebugText.DEFAULT_MAX_LINE)));
         assertFalse(DebugText.decorative("Executing: narrate"));
         assertTrue(DebugText.isError("ERROR in script"));
-        DebugText.Sink sink = new DebugText.Sink();
-        for (int i = 0; i < DebugText.MAX_LINES + 5; i++) sink.accept("line " + i);
-        assertEquals(DebugText.MAX_LINES, sink.lines().size());
+        DebugText.Sink sink = new DebugText.Sink(DebugText.DEFAULT_MAX_LINES, DebugText.DEFAULT_MAX_LINE);
+        for (int i = 0; i < DebugText.DEFAULT_MAX_LINES + 5; i++) sink.accept("line " + i);
+        assertEquals(DebugText.DEFAULT_MAX_LINES, sink.lines().size());
         assertEquals(5, sink.dropped());
+    }
+
+    @Test
+    void debugSinkTakesItsLimits() {
+        DebugText.Sink sink = new DebugText.Sink(3, 5);
+        for (int i = 0; i < 4; i++) sink.accept("line number " + i);
+        assertEquals(List.of("line …", "line …", "line …"), sink.lines());
+        assertEquals(1, sink.dropped());
+        assertEquals("abc", DebugText.clean("abc", 3));
+        assertEquals("abc…", DebugText.clean("abcd", 3));
+    }
+
+    @Test
+    void sizeChecksAndMessages() {
+        ScriptFiles.checkSize("x".repeat(1024), 1024);
+        ToolError e = assertThrows(ToolError.class, () -> ScriptFiles.checkSize("x".repeat(1025), 1024));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, e.code());
+        assertTrue(e.getMessage().contains("1 KB"), e.getMessage());
+        assertThrows(ToolError.class, () -> ScriptFiles.checkSize("é".repeat(600), 1024)); // 1200 bytes in UTF-8
+        assertEquals("256 KB", ScriptFiles.size(ScriptFiles.DEFAULT_MAX_BYTES));
+        assertEquals("1.5 MB", ScriptFiles.size(1536 * 1024));
+        assertEquals("900 bytes", ScriptFiles.size(900));
     }
 }

@@ -1,0 +1,14 @@
+# MMCP-Chunky settings (plugins/MMCP-Chunky/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+# Radius accepted by chunky_edit start (pre-generation) and border_set (ChunkyBorder), in blocks.
+radius:
+  # Smallest radius. 1 to 30000000.
+  min: 16
+  # Largest radius. 1 to 30000000; never less than min. A large radius means hours of
+  # generation and gigabytes of world files.
+  max: 100000

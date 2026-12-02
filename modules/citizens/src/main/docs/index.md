@@ -39,3 +39,6 @@ for MMCP in our own words; the wiki's text has no license that allows copying it
   (the `\<` escape too): click, hover and insertion tags turn text into a button that runs a command,
   and Citizens fills in placeholders before the tags are read, so a tag must not be able to form from
   pieces.
+- Limits (list sizes, text lengths, waypoint distances, shop pages and prices, click command cooldowns
+  and costs) and the template presets are set in `plugins/MMCP-Citizens/config.yml`; `/mmcp reload`
+  applies changes. A refused call names the limit it hit.

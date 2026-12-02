@@ -7,6 +7,7 @@ import java.util.Map;
 import net.angw.mmcp.api.Addon;
 import net.angw.mmcp.api.AgentChannel;
 import net.angw.mmcp.api.AddonServices;
+import net.angw.mmcp.api.Args;
 import net.angw.mmcp.api.MmcpApi;
 import net.angw.mmcp.api.Effect;
 import net.angw.mmcp.api.ErrorCode;
@@ -102,6 +103,14 @@ public final class ChatControlModule implements Addon {
         return p;
     }
 
+    /** The message argument, within the configured length (read per call, so /mmcp reload applies). */
+    private String message(Args a) {
+        String msg = a.string("message");
+        int max = s.config().getInt("messages.max-length", 500, 1, 10_000);
+        if (msg.length() > max) throw ToolError.invalid("'message' is longer than " + max + " characters");
+        return msg;
+    }
+
     @Override
     public List<ToolDef> tools() {
         return List.of(
@@ -111,7 +120,7 @@ public final class ChatControlModule implements Addon {
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "status", "channel", "newcomer", "check"))
                                 .prop("player", Schema.string(null)).prop("channel", Schema.string(null))
-                                .prop("message", Schema.string(null).maxLength(500)))
+                                .prop("message", Schema.string("The server sets the max length, 500 by default")))
                         .effect(Effect.READ)
                         .handler((a, ctx) -> ToolResult.of(s.sync(() -> {
                             Map<String, Object> m = new LinkedHashMap<>();
@@ -120,7 +129,7 @@ public final class ChatControlModule implements Addon {
                                 case "channel" -> m.put("installed", ChatControlAPI.isChannelInstalled(a.nonBlank("channel")));
                                 case "newcomer" -> m.put("newcomer", ChatControlAPI.isNewcomer(cached(a.string("player"))));
                                 default -> {
-                                    Checker c = ChatControlAPI.checkMessage(cached(a.string("player")), a.string("message"));
+                                    Checker c = ChatControlAPI.checkMessage(cached(a.string("player")), message(a));
                                     m.put("blocked_silently", c.isCancelledSilently());
                                     m.put("rewritten", c.isMessageChanged());
                                     m.put("result", Untrusted.wrap("chatcontrol", c.getMessage()));
@@ -133,10 +142,11 @@ public final class ChatControlModule implements Addon {
                         .description("Sends a message into a ChatControl channel as the console (send {channel, message}). Use chat_send for plain broadcasts.")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "send"))
-                                .req("channel", Schema.string(null)).req("message", Schema.string(null).maxLength(500)))
+                                .req("channel", Schema.string(null)).req("message", Schema.string("The server sets the max length, 500 by default")))
                         .effect(Effect.WRITE)
                         .handler((a, ctx) -> ToolResult.of(s.sync(() -> {
-                            String msg = a.nonBlank("message");
+                            String msg = message(a).trim();
+                            if (msg.isEmpty()) throw ToolError.invalid("'message' must not be blank");
                             String low = msg.toLowerCase(Locale.ROOT);
                             if (low.contains("run_command") || low.contains("<click")) {
                                 throw new ToolError(ErrorCode.TIER_DENIED, "Messages with click actions need ADMIN.");

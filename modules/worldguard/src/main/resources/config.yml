@@ -1,0 +1,25 @@
+# MMCP-WorldGuard settings (plugins/MMCP-WorldGuard/config.yml). Changes apply on `/mmcp reload`.
+# Every setting is listed with its default. A setting you delete falls back to its default.
+
+# Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
+# file as config.yml.bak-<time>); leave this number alone.
+config-version: 1
+
+query:
+  # Regions worldguard_query action=list returns when no limit is given. 1 to 100000; never more
+  # than max-limit.
+  default-limit: 100
+  # Most regions one list may ask for. 1 to 100000.
+  max-limit: 1000
+
+timeouts:
+  # How long to wait for WorldGuard to save a world's regions after a change, in milliseconds.
+  # 1000 to 300000. A save that takes longer keeps running.
+  save-ms: 10000
+
+guard:
+  # worldguard_edit set_flag refuses flags whose name contains any of these words; setting them
+  # needs ADMIN (command_run with /rg flag). Not case-sensitive.
+  blocked-flag-words:
+    - command
+    - console

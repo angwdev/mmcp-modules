@@ -95,7 +95,8 @@ public final class SeasonsModule implements Addon {
                                 .prop("day", Schema.integer(null).range(1, 400)).prop("month", Schema.integer(null).range(1, 12))
                                 .prop("year", Schema.integer(null).range(0, 100000))
                                 .prop("player", Schema.string(null))
-                                .prop("degrees", Schema.integer(null).range(-100, 100)).prop("seconds", Schema.integer(null).range(1, 86400)))
+                                .prop("degrees", Schema.integer("Change either way (the server sets the max, 100 by default)"))
+                                .prop("seconds", Schema.integer("Duration (the server sets the max, 86400 by default)").min(1)))
                         .effect(Effect.WRITE)
                         .handler((a, ctx) -> ToolResult.of(s.sync(() -> {
                             SeasonsAPI api = SeasonsAPI.getInstance();
@@ -125,7 +126,18 @@ public final class SeasonsModule implements Addon {
                                 case "temperature_effect" -> {
                                     Player p = s.onlinePlayer(a.string("player"));
                                     ctx.requireOwner(p.getUniqueId(), "temperature");
-                                    api.applyTimedTemperatureEffect(p, a.integer("degrees"), a.integer("seconds"));
+                                    // Limits read per call, so /mmcp reload applies them.
+                                    int maxDegrees = s.config().getInt("temperature-effect.max-degrees", 100, 1, 1000);
+                                    int maxSeconds = s.config().getInt("temperature-effect.max-seconds", 86400, 1, 604_800);
+                                    int degrees = a.integer("degrees");
+                                    int seconds = a.integer("seconds");
+                                    if (degrees < -maxDegrees || degrees > maxDegrees) {
+                                        throw ToolError.invalid("'degrees' must be between " + -maxDegrees + " and " + maxDegrees + " (got " + degrees + ")");
+                                    }
+                                    if (seconds < 1 || seconds > maxSeconds) {
+                                        throw ToolError.invalid("'seconds' must be between 1 and " + maxSeconds + " (got " + seconds + ")");
+                                    }
+                                    api.applyTimedTemperatureEffect(p, degrees, seconds);
                                     m.put("player", p.getName());
                                 }
                                 default -> throw new ToolError(ErrorCode.INVALID_ARGUMENT, action);

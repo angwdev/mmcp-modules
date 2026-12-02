@@ -18,7 +18,7 @@ import net.angw.mmcp.api.Untrusted;
 
 /**
  * {@code ei_item} (WRITE): create, edit and clone items through {@link ItemModel}: appearance and stats only, never raw
- * YAML and never command lines. New items go to {@code items/mmcp/<id>.yml}; edits change the item's own file in place
+ * YAML and never command lines. New items go to {@code items/<items.folder>/<id>.yml} (default items/mmcp); edits change the item's own file in place
  * and keep every key the model does not know. Each change is checked by ExecutableItems' own loader, backed up first
  * ({@code ei_restore}) and read back after ExecutableItems reloaded (and rewrote) the file.
  */
@@ -33,20 +33,24 @@ final class ItemTool {
         this.query = query;
     }
 
+    /** Size limits are config.yml's (items.*) and checked when the call runs, so a reload applies; the schema names the defaults. */
     static Schema.ObjectSchema fields(Schema.ObjectSchema o) {
-        return o.prop("name", Schema.string("Display name (& colours or MiniMessage colours)").maxLength(ItemModel.MAX_NAME))
-                .prop("lore", Schema.array(Schema.string(null).maxLength(ItemModel.MAX_NAME), "Lore lines").maxItems(ItemModel.MAX_LORE_LINES))
+        return o.prop("name", Schema.string("Display name (& colours or MiniMessage colours); up to items.max-name-length characters (default 256)"))
+                .prop("lore", Schema.array(Schema.string(null), "Lore lines; up to items.max-lore-lines lines (default 32) of "
+                        + "items.max-lore-line-length characters (default 256)"))
                 .prop("material", Schema.string("e.g. DIAMOND_SWORD"))
                 .prop("glow", Schema.bool(null))
                 .prop("unbreakable", Schema.bool(null))
                 .prop("disable_stack", Schema.bool(null))
                 .prop("keep_on_death", Schema.bool(null))
-                .prop("usage", Schema.integer("-1 unlimited, or uses before it is used up").range(-1, 1_000_000))
+                .prop("usage", Schema.integer("-1 unlimited, or uses before it is used up (up to items.max-usage, default 1000000)").min(-1))
                 .prop("custom_model_data", Schema.integer(null).range(0, 16_777_215))
                 .prop("item_model", Schema.string("e.g. minecraft:diamond_sword"))
-                .prop("durability", Schema.integer("Custom maximum durability").range(1, 1_000_000))
-                .prop("enchantments", Schema.anyObject("enchantment -> level, e.g. {\"sharpness\": 3}; replaces all"))
-                .prop("attributes", Schema.array(Schema.anyObject("{attribute, amount, operation?, slot?}"), "Replaces all attributes").maxItems(16))
+                .prop("durability", Schema.integer("Custom maximum durability (up to items.max-durability, default 1000000)").min(1))
+                .prop("enchantments", Schema.anyObject("enchantment -> level, e.g. {\"sharpness\": 3}; replaces all (levels up to "
+                        + "items.max-enchantment-level, default 255)"))
+                .prop("attributes", Schema.array(Schema.anyObject("{attribute, amount, operation?, slot?}"), "Replaces all attributes (up to "
+                        + "items.max-attributes, default 16)"))
                 .prop("hide", Schema.array(Schema.enumOf(null, List.copyOf(ItemModel.HIDERS.keySet())), "Tooltip parts to hide"));
     }
 
@@ -55,7 +59,8 @@ final class ItemTool {
                 .title("ExecutableItems: create or edit an item")
                 .description("""
                         Create, edit or clone an ExecutableItems item's appearance and stats (ei_query schema section=fields). \
-                        Actions: create {id, material, name?, lore?, ...}: a new file items/mmcp/<id>.yml (id: letters, digits, \
+                        Actions: create {id, material, name?, lore?, ...}: a new file items/mmcp/<id>.yml (the folder is \
+                        items.folder in the module's config.yml; id: letters, digits, \
                         '_' or '-'; unique across all folders); edit {id, ...fields}: changes only the fields given, keeps \
                         everything else; clone {from, id, ...fields?}: a new item with another item's appearance and stats, \
                         without its activators and without the console commands its conditions run (not_cloned lists \
@@ -94,9 +99,9 @@ final class ItemTool {
                         throw new ToolError(ErrorCode.INVALID_ARGUMENT, "An ExecutableItem '" + id + "' already exists",
                                 "Pick another id, or edit it with action=edit");
                     }
-                    return Ei.mmcpDir().resolve(id + ".yml");
+                    return ei.newItemsDir().resolve(id + ".yml");
                 });
-                if (Files.exists(file)) throw ToolError.invalid("items/mmcp/" + id + ".yml already exists");
+                if (Files.exists(file)) throw ToolError.invalid(Ei.rel(file) + " already exists");
                 before = null;
                 if (action.equals("clone")) {
                     String from = Checks.existingId(a.nonBlank("from"));
@@ -113,7 +118,7 @@ final class ItemTool {
             boolean anyField = false;
             for (String f : ItemModel.FIELDS) anyField |= a.has(f);
             if (action.equals("clone") && !anyField) changed = List.of();
-            else changed = ItemModel.apply(tree, a, ei.s.sync(Ei::names));
+            else changed = ItemModel.apply(tree, a, ei.s.sync(Ei::names), ei.settings().items());
 
             Ei.Written w = ei.write("ei_item " + action + " " + id, id, file, before, tree, force);
             Map<String, Object> out = new LinkedHashMap<>();

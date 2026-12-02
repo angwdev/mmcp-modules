@@ -3,7 +3,8 @@
 `ei_item` works through a model of the item file, never raw YAML. The fields it understands are listed by
 `ei_query action=schema section=fields`:
 
-- **name** and **lore**: text players see. `&` colour codes and MiniMessage colours work. Click and insertion tags
+- **name** and **lore**: text players see (by default a name of up to 256 characters and up to 32 lore lines;
+  `items.*` in the module's config.yml). `&` colour codes and MiniMessage colours work. Click and insertion tags
   are refused: they would turn a tooltip or chat line into a button that runs a command. A name may not contain
   `+++` or `<+` either: SCore puts the item's name into command lines (`%item%`, `%name%`), where those separate
   commands.
@@ -11,7 +12,8 @@
 - **glow**, **unbreakable**, **disable_stack** (every copy its own stack), **keep_on_death**.
 - **usage**: how many uses the item has; `-1` is unlimited. Activators spend uses (`uses_per_activation`), and the
   item disappears when none are left. Good for consumables and charges.
-- **enchantments**: `{"sharpness": 3, "unbreaking": 2}`, levels 1-255. Replaces the item's enchantments.
+- **enchantments**: `{"sharpness": 3, "unbreaking": 2}`, levels 1-255 (`items.max-enchantment-level` in the
+  module's config.yml), up to 32 of them by default. Replaces the item's enchantments.
 - **attributes**: a list of `{attribute, amount, operation?, slot?}`, e.g.
   `{"attribute": "GENERIC_ATTACK_DAMAGE", "amount": 4, "slot": "HAND"}`. Operations: `ADD_NUMBER` (default),
   `ADD_SCALAR`, `MULTIPLY_SCALAR_1`. Slots: `HAND`, `OFF_HAND`, `HEAD`, `CHEST`, `LEGS`, `FEET`, `ANY`.
