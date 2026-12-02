@@ -144,7 +144,7 @@ public final class CoreProtectModule implements Addon, BlockLogger {
                 ToolDef.builder("coreprotect_query")
                         .title("CoreProtect: lookup")
                         .description("""
-                                Who did what, when. Actions (all filter by time_seconds back from now, default 1 day):
+                                Who broke, placed or took blocks and items, and when (CoreProtect logs). Actions (all filter by time_seconds back from now, default 1 day):
                                 - block {x,y,z, radius?, users?, blocks?, block_actions? [break, place, interaction]}: block history
                                 - container {x,y,z, radius?, users?}: items added/removed from containers
                                 - item {users?, item_actions? [drop, pickup, throw, ...]}: item movements

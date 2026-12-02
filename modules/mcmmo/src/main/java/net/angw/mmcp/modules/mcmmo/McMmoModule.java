@@ -80,7 +80,7 @@ public final class McMmoModule implements Addon {
                         .handler(this::query),
                 ToolDef.builder("mcmmo_edit")
                         .title("mcMMO: XP and levels")
-                        .description("add_xp {player, skill, xp} (raw XP, online or offline) or set_level {player, skill, level}.")
+                        .description("Gives mcMMO skill XP or sets a skill level. add_xp {player, skill, xp} (raw XP, online or offline) or set_level {player, skill, level}.")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "add_xp", "set_level"))
                                 .req("player", Schema.string(null))

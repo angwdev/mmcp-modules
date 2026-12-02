@@ -144,7 +144,7 @@ public final class ChatControlModule implements Addon {
         return List.of(
                 ToolDef.builder("chatcontrol_query")
                         .title("ChatControl: state and rule check")
-                        .description("Actions: status (global chat mute), channel {channel} (is it installed?), newcomer {player}, check {player, message}: would ChatControl's rules block or rewrite this message from that player (nothing is sent).")
+                        .description("Reads ChatControl state: chat mute, channels, newcomers, message checks. Actions: status (global chat mute), channel {channel} (is it installed?), newcomer {player}, check {player, message}: would ChatControl's rules block or rewrite this message from that player (nothing is sent).")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "status", "channel", "newcomer", "check"))
                                 .prop("player", Schema.string(null)).prop("channel", Schema.string(null))

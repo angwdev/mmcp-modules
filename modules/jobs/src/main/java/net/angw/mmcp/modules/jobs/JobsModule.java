@@ -80,7 +80,7 @@ public final class JobsModule implements Addon {
                         .handler(this::query),
                 ToolDef.builder("jobs_edit")
                         .title("Jobs: change a player's jobs")
-                        .description("Actions: join / leave {player, job}; promote / demote {player, job, levels?=1}; add_xp {player, job, xp}.")
+                        .description("Changes a player's Jobs Reborn jobs and levels. Actions: join / leave {player, job}; promote / demote {player, job, levels?=1}; add_xp {player, job, xp}.")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "join", "leave", "promote", "demote", "add_xp"))
                                 .req("player", Schema.string(null))

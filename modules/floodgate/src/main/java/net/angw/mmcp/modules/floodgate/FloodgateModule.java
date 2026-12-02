@@ -78,7 +78,7 @@ public final class FloodgateModule implements Addon {
         return List.of(
                 ToolDef.builder("floodgate_query")
                         .title("Bedrock players")
-                        .description("floodgate. Actions: list (online Bedrock players with device), player {player} (is Bedrock? device, version, XUID, language, input mode, linked Java account), prefix (the Bedrock name prefix). " + names)
+                        .description("Bedrock players via Floodgate: who is on Bedrock, device, version. Actions: list (online Bedrock players with device), player {player} (is Bedrock? device, version, XUID, language, input mode, linked Java account), prefix (the Bedrock name prefix). " + names)
                         .schema(Schema.object().req("action", Schema.enumOf("Action", "list", "player", "prefix")).prop("player", Schema.string(null)))
                         .effect(Effect.READ)
                         .handler(this::query),

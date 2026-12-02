@@ -109,7 +109,7 @@ public final class LuckPermsModule implements Addon {
                 ToolDef.builder("luckperms_query")
                         .title("LuckPerms: query")
                         .description("""
-                                Read LuckPerms data. Actions:
+                                Reads LuckPerms permissions, groups, ranks and what a player can do. Actions:
                                 - user {player}: primary group, parent groups, direct permissions, prefix/suffix/meta (include_inherited adds the resolved inherited permissions)
                                 - group {group}: weight, display name, parents, permissions, prefix/suffix, meta
                                 - groups: all groups with weights
@@ -130,7 +130,7 @@ public final class LuckPermsModule implements Addon {
                 ToolDef.builder("luckperms_edit")
                         .title("LuckPerms: edit")
                         .description("""
-                                Change LuckPerms data for exactly one target: player or group. Actions:
+                                Grants or removes permissions, groups and meta for one player or group (LuckPerms). Actions:
                                 - add_permission / remove_permission {permission, value?=true, duration_seconds?, context?}
                                 - add_parent / remove_parent {parent_group, duration_seconds?, context?}: group membership (inheritance)
                                 - set_prefix / set_suffix {text, priority?=100, duration_seconds?, context?}; remove_prefix / remove_suffix {priority?} (all of that kind if omitted)

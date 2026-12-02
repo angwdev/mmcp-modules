@@ -52,7 +52,7 @@ final class RunTool {
         return ToolDef.builder("denizen_run")
                 .title("Denizen: run a task or one command")
                 .description("""
-                        ADMIN, two-step. Runs a Denizen task script (task, with path? for a sub-script and definitions? as \
+                        Runs a Denizen task script now (ADMIN, two-step). Runs a Denizen task script (task, with path? for a sub-script and definitions? as \
                         name→text) or one command line (line, as '/ex <line>' would, without the leading '-'), with an optional \
                         player (online name) and npc (Citizens NPC id) attached as <player> and <npc>. The first call returns a \
                         preview and confirm_token; call again with the same arguments and the token to run. Returns the queue's \

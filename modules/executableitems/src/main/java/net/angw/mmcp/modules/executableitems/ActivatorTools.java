@@ -151,10 +151,11 @@ final class ActivatorTools {
         return ToolDef.builder("ei_activator_commands")
                 .title("ExecutableItems: activator command lines")
                 .description("""
-                        ADMIN, two-step. Replaces one command list of an existing activator (create the activator with \
+                        Sets the commands an ExecutableItems activator runs (ADMIN, two-step). Replaces one command list of an existing activator (create the activator with \
                         ei_activator first): {id, activator, list, lines[]}. Lines may be any SCore mini-command, a directive, \
                         or a console command. Console commands run as the server whenever a player triggers the item, so \
-                        their command must be on commands.allowlist in MMCP's config.yml; SUDO lines run as the player and \
+                        their command is checked like command_run (and, with commands.stored-lines: allowlist, must be on \
+                        commands.allowlist); SUDO lines run as the player and \
                         SUDO_OP lines as the player with op, and their command is checked the same way; so is CHAT text \
                         that starts with '/' (the player runs it) and the console setblock that SET_BLOCK, SET_BLOCK_POS, \
                         REPLACE_BLOCK and SETTEMPBLOCK may run (it needs execute and setblock to pass). Other mini-commands \

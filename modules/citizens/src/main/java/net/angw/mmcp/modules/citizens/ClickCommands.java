@@ -37,12 +37,13 @@ final class ClickCommands {
         return ToolDef.builder("npc_commands")
                 .title("Citizens: NPC click commands")
                 .description("""
-                        ADMIN, two-step. Commands a Citizens NPC runs when a player clicks it (npc_query get lists them with \
+                        Sets the commands an NPC runs when clicked (ADMIN, two-step). Commands a Citizens NPC runs when a player clicks it (npc_query get lists them with \
                         their command_id). Actions: add {id, command, hand?=right, as?=player, cooldown_seconds?, \
                         delay_ticks?, permission?, cost?} ; remove {id, command_id} ; clear {id}.
                         as: player (the clicker's own permissions), op (the clicker with operator rights for that line), \
                         server (the console). Lines run later with that power, so each is checked against MMCP's command \
-                        policy now, and op/server lines need their command on commands.allowlist. Citizens replaces <p> with \
+                        policy now (with commands.stored-lines: allowlist, op/server lines also need their command on \
+                        commands.allowlist). Citizens replaces <p> with \
                         the clicker's name and <id> with the NPC's id; placeholders that become free text (<npc>, <owner>, \
                         <world>, %...%) are refused. The first call returns a preview and confirm_token; call again with the same \
                         arguments and the token to apply. Backed up first (npc_restore). The longest line, cooldown, delay and \

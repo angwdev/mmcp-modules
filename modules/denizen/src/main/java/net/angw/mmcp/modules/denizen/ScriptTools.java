@@ -57,7 +57,7 @@ final class ScriptTools {
         return ToolDef.builder("denizen_script")
                 .title("Denizen: script files (list, get, write, remove, restore)")
                 .description("""
-                        ADMIN. Denizen script files under plugins/Denizen/scripts/mmcp/ (path relative to it, e.g. greeter.dsc or \
+                        Writes, reads, lists and deletes Denizen scripts (ADMIN). Denizen script files under plugins/Denizen/scripts/mmcp/ (path relative to it, e.g. greeter.dsc or \
                         shop/greeter.dsc; letters, digits, _ and -, ending .dsc). Actions:
                         - list: the files, with the scripts each defines.
                         - get {path}: the file's text.

@@ -106,7 +106,7 @@ public final class TabModule implements Addon {
                         .title("TAB: temporary formatting")
                         .description("""
                                 Temporary changes (lost on TAB reload, restart or reconnect; use command_run `tab player <name> ...` \
-                                to persist). Actions: header_footer {player? (all if omitted), header, footer}; tab_name {player, \
+                                to persist). Actions: header_footer {player? (all if omitted; in-game tasks below ADMIN: own only), header, footer}; tab_name {player, \
                                 prefix?, name?, suffix?}; nametag {player, prefix?, suffix?}; hide_nametag / show_nametag {player}; \
                                 reset {player} (clear overrides). Text uses TAB's formatting (& colors, %placeholders%).""")
                         .schema(Schema.object()
@@ -173,6 +173,8 @@ public final class TabModule implements Addon {
                         hf.setHeaderAndFooter(own(ctx, a), h, f);
                         n = 1;
                     } else {
+                        // Everyone's header: the owner rule applies (an in-game task below ADMIN may only change its own).
+                        ctx.requireOwner(null, "tab header and footer (pass player to change your own)");
                         for (TabPlayer tp : t.getOnlinePlayers()) {
                             hf.setHeaderAndFooter(tp, h, f);
                             n++;

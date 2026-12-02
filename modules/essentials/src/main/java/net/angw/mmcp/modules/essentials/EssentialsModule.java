@@ -101,7 +101,7 @@ public final class EssentialsModule implements Addon {
                 ToolDef.builder("essentials_query")
                         .title("EssentialsX: query")
                         .description("""
-                                Read EssentialsX data. Actions:
+                                Reads EssentialsX homes, warps, kits, mutes, jails and player info. Actions:
                                 - user {player}: nickname, AFK, vanished, god mode, muted (+until, reason), jailed (+jail, until), home names, last/logout location, last login/logout, mail counts
                                 - homes {player}: home names and locations
                                 - warps: warp names; warp {name}: its location
@@ -120,7 +120,7 @@ public final class EssentialsModule implements Addon {
                 ToolDef.builder("essentials_edit")
                         .title("EssentialsX: edit")
                         .description("""
-                                Change EssentialsX data. Actions:
+                                Changes EssentialsX homes, warps, kits, mutes, jails and more. Actions:
                                 - set_home {player, name, location}; del_home {player, name} (returns the removed location)
                                 - set_warp {name, location}; del_warp {name} (returns the removed location)
                                 - send_mail {player, message}: mail from "MMCP" (or the sender name the server set)

@@ -72,14 +72,14 @@ public final class DecentHologramsModule implements Addon {
         return List.of(
                 ToolDef.builder("decentholograms_query")
                         .title("Holograms: list / get")
-                        .description("DecentHolograms. Actions: list (names and locations), get {name} (location, pages and their lines; untrusted). Line syntax: plain text with & colors, #ICON: <item>, #HEAD: <player>.")
+                        .description("Lists and reads DecentHolograms floating-text holograms. Actions: list (names and locations), get {name} (location, pages and their lines; untrusted). Line syntax: plain text with & colors, #ICON: <item>, #HEAD: <player>.")
                         .schema(Schema.object().req("action", Schema.enumOf("Action", "list", "get")).prop("name", Schema.string(null)))
                         .effect(Effect.READ)
                         .handler(this::query),
                 ToolDef.builder("decentholograms_edit")
                         .title("Holograms: edit")
                         .description("""
-                                Actions: create {name, location, lines[]}; move {name, location}; set_lines {name, lines[], page?=0}; \
+                                Creates, moves, edits and deletes DecentHolograms holograms. Actions: create {name, location, lines[]}; move {name, location}; set_lines {name, lines[], page?=0}; \
                                 delete {name} (returns its lines and location so it can be recreated). Saved to DecentHolograms' \
                                 files. Click actions need ADMIN (command_run /dh).""")
                         .schema(Schema.object()

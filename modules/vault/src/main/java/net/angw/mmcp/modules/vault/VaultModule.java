@@ -75,7 +75,7 @@ public final class VaultModule implements Addon {
                 ToolDef.builder("vault_query")
                         .title("Economy: query")
                         .description("""
-                                Economy via Vault. Actions: balance {player} (formatted too), has {player, amount}, \
+                                Player money: balances, top balances and the currency (Vault economy). Actions: balance {player} (formatted too), has {player, amount}, \
                                 format {amount}, provider (economy plugin name, currency names). The installed Vault \
                                 fork exposes one currency and no transaction history.""")
                         .schema(Schema.object()

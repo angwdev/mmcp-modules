@@ -3,12 +3,34 @@
 
 # Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
 # file as config.yml.bak-<time>); leave this number alone.
-config-version: 1
+config-version: 2
 
 limits:
   # Most blocks one edit, paste or schematic save may change or copy, as a multiple of MMCP's
   # block fill limit (MMCP's config). 1 to 64.
   max-blocks-multiplier: 8
+  # Largest box worldedit_query action=count reads, and the largest schematic whose blocks
+  # action=schematic counts, in blocks. Under stock WorldEdit the count runs on the server
+  # thread. 1000 to 100000000.
+  count-max-blocks: 1000000
+  # A worldedit_apply preview also reads the blocks there now (blocks a replace matches, blocks
+  # a set, paste, copy, move or stack overwrites) when the box has at most this many blocks.
+  # 0 turns that off. 0 to 10000000.
+  preview-scan-max-blocks: 250000
+  # Most entries a block palette (count, schematic) may list; the rest are summed. 1 to 200.
+  palette-max-entries: 30
+  # Most copies one worldedit_apply action=stack may make. 1 to 1000.
+  stack-max-count: 32
+  # Most passes one worldedit_apply action=smooth may make. 1 to 100.
+  smooth-max-iterations: 10
+  # Most files worldedit_query action=schematics lists. 1 to 5000.
+  schematics-listed: 200
+  # The schematics list shows a file's dimensions only when it is at most this big, in KB (the
+  # file is read once, then remembered until it changes). 0 to 1048576; 0 never reads them.
+  schematic-read-max-kb: 2048
+  # Time one schematics listing may spend reading dimensions, in milliseconds; files it had no
+  # time for are listed without them (a later listing reads them). 0 to 60000.
+  schematic-read-budget-ms: 2000
 
 history:
   # How many of MMCP's own recent edits are kept so worldedit_apply action=undo can revert them.
@@ -24,7 +46,8 @@ timeouts:
   worldedit-ms: 60000
 
 guard:
-  # Patterns (set, replace) that contain any of these words are refused; they need ADMIN.
-  # Not case-sensitive. command_block also covers chain_ and repeating_command_block.
+  # Patterns (set, replace, walls, faces, overlay, move) that contain any of these words are
+  # refused; they need ADMIN. Not case-sensitive. command_block also covers chain_ and
+  # repeating_command_block.
   blocked-pattern-words:
     - command_block

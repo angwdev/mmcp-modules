@@ -119,14 +119,14 @@ public final class ChunkyModule implements Addon {
         return List.of(
                 ToolDef.builder("chunky_query")
                         .title("Chunky: pre-generation and borders")
-                        .description("Actions: tasks (per world: running?, last progress — percent, chunks, rate, ETA), borders (ChunkyBorder world borders: center, radius, shape).")
+                        .description("Chunky world pre-generation progress and world borders. Actions: tasks (per world: running?, last progress — percent, chunks, rate, ETA), borders (ChunkyBorder world borders: center, radius, shape).")
                         .schema(Schema.object().req("action", Schema.enumOf("Action", "tasks", "borders")))
                         .effect(Effect.READ)
                         .handler(this::query),
                 ToolDef.builder("chunky_edit")
                         .title("Chunky: control")
                         .description("""
-                                Actions: start {world, center_x?=0, center_z?=0, radius, shape?=square|circle, pattern?=concentric} \
+                                Starts, pauses or cancels Chunky world pre-generation. Actions: start {world, center_x?=0, center_z?=0, radius, shape?=square|circle, pattern?=concentric} \
                                 generates terrain in the background (heavy on CPU; watch server_status); pause / continue / cancel \
                                 {world}; border_set {world, center_x, center_z, radius, shape?} and border_remove {world} \
                                 (ChunkyBorder).""")

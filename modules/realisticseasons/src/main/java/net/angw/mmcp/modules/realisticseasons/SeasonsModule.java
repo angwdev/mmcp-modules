@@ -87,7 +87,7 @@ public final class SeasonsModule implements Addon {
                         }))),
                 ToolDef.builder("realisticseasons_edit")
                         .title("Seasons: change")
-                        .description("set_season {world?, season: winter|spring|summer|fall}; set_date {world?, day, month, year?}; temperature_effect {player, degrees, seconds} (temporary). If the plugin ignores a change, the result says so — fall back to its commands (command_search plugin=RealisticSeasons).")
+                        .description("Sets the RealisticSeasons season, date or a player's temperature. set_season {world?, season: winter|spring|summer|fall}; set_date {world?, day, month, year?}; temperature_effect {player, degrees, seconds} (temporary). If the plugin ignores a change, the result says so — fall back to its commands (command_search plugin=RealisticSeasons).")
                         .schema(Schema.object()
                                 .req("action", Schema.enumOf("Action", "set_season", "set_date", "temperature_effect"))
                                 .prop("world", Values.worldArg())

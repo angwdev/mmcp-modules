@@ -82,7 +82,7 @@ public final class SentinelModule implements Addon {
                 ToolDef.builder("sentinel_edit")
                         .title("Sentinel: configure NPC")
                         .description("""
-                                Actions on a Citizens NPC: enable (add the Sentinel trait); add_target / remove_target / add_ignore / \
+                                Makes a Citizens NPC a Sentinel guard and sets what it attacks. Actions on a Citizens NPC: enable (add the Sentinel trait); add_target / remove_target / add_ignore / \
                                 remove_ignore / add_avoid / remove_avoid {value} using Sentinel's target syntax (monsters, \
                                 players, npcs, zombie, player:NAME, ...); stats {health?, damage?, armor?, range?, attack_rate_ticks?, \
                                 respawn_seconds?, invincible?, speed?}; guard {player}; unguard. The highest health, damage, \

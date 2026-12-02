@@ -3,7 +3,7 @@
 
 # Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
 # file as config.yml.bak-<time>); leave this number alone.
-config-version: 1
+config-version: 2
 
 query:
   # Regions worldguard_query action=list returns when no limit is given. 1 to 100000; never more
@@ -11,15 +11,41 @@ query:
   default-limit: 100
   # Most regions one list may ask for. 1 to 100000.
   max-limit: 1000
+  # worldguard_query action=list with x/y/z: the radius in blocks when none is given, and the
+  # largest one allowed. 1 to 30000000; the default is never more than the max.
+  near-default-radius: 64
+  near-max-radius: 1024
+  # Most backups worldguard_query action=backups lists. 1 to 10000.
+  backups-listed: 50
+  # Most child region ids worldguard_query action=get lists (the total is still given). 0 to 10000.
+  max-children-listed: 50
 
 timeouts:
   # How long to wait for WorldGuard to save a world's regions after a change, in milliseconds.
   # 1000 to 300000. A save that takes longer keeps running.
   save-ms: 10000
 
+edit:
+  # worldguard_edit create/redefine with center + radius: the largest radius in blocks.
+  # 0 to 30000000.
+  max-radius: 1024
+  # Most corners a polygon region may have. 3 to 100000.
+  max-polygon-points: 256
+  # Most players, and most groups, one owner/member change may name. 1 to 10000.
+  max-names: 32
+  # Most flags one worldguard_edit set_flag call may change. 1 to 1000.
+  max-flags: 32
+
+backups:
+  # Back a region up (plugins/MMCP/backups/worldguard/) before every worldguard_edit change, so
+  # worldguard_restore can undo it. worldguard_remove and worldguard_restore always back up first.
+  # How many are kept is MMCP's backups.keep.
+  before-edits: true
+
 guard:
   # worldguard_edit set_flag refuses flags whose name contains any of these words; setting them
-  # needs ADMIN (command_run with /rg flag). Not case-sensitive.
+  # needs ADMIN (command_run with /rg flag). worldguard_restore of a backup holding such a flag
+  # (with a value the region does not have now) needs an ADMIN token. Not case-sensitive.
   blocked-flag-words:
     - command
     - console

@@ -160,7 +160,7 @@ public final class SquaremapModule implements Addon {
         return List.of(
                 ToolDef.builder("squaremap_query")
                         .title("squaremap: worlds and markers")
-                        .description("Actions: worlds (worlds rendered on the web map), markers {world?} (MMCP's markers on its 'MMCP' map layer).")
+                        .description("Lists squaremap web-map worlds and MMCP's markers. Actions: worlds (worlds rendered on the web map), markers {world?} (MMCP's markers on its 'MMCP' map layer).")
                         .schema(Schema.object().req("action", Schema.enumOf("Action", "worlds", "markers")).prop("world", Values.worldArg()))
                         .effect(Effect.READ)
                         .handler(this::query),
