@@ -3,8 +3,8 @@
 Lets an agent start, pause, resume and cancel world pre-generation, check how far each world has got, and set or
 remove world borders.
 
-[Chunky](https://www.spigotmc.org/resources/chunky.81534/) generates terrain ahead of time so players don't wait
-for new chunks, and [ChunkyBorder](https://www.spigotmc.org/resources/chunkyborder.84278/) adds world borders.
+[Chunky](https://modrinth.com/plugin/chunky) generates terrain ahead of time so players don't wait
+for new chunks, and [ChunkyBorder](https://modrinth.com/plugin/chunkyborder) adds world borders.
 Install `mmcp-chunky.jar` (module id `chunky`) next to Chunky. The border actions also need ChunkyBorder. The
 settings are in `plugins/MMCP-Chunky/config.yml`.
 

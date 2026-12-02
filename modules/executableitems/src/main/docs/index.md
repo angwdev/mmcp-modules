@@ -4,7 +4,7 @@ ExecutableItems (by Ssomar, on the SCore library) adds custom items: an item wit
 stats, plus **activators**. An activator is a trigger (right-click, hitting a player, breaking a block, a timer) and
 the command lines that run when it fires. This module lets an MCP client create and change those items safely.
 
-Official documentation: [ExecutableItems wiki](https://ssomar-developement.github.io/Wiki/docs/executableitems). These pages are written in our own words;
+Official documentation: [ExecutableItems wiki](https://splugins.net/docs/executableitems). These pages are written in our own words;
 the official text is not licensed for copying.
 
 ## Tools

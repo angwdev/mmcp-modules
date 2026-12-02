@@ -4,7 +4,7 @@ Lets an agent check whether ChatControl's rules would block or rewrite a message
 is still a newcomer, and post into a channel. It also lets players talk to the in-game agent through a ChatControl
 channel.
 
-[ChatControl](https://modrinth.com/plugin/chatcontrol) by MineAcademy handles chat channels, filters, anti-spam
+[ChatControl](https://mineacademy.org/chatcontrol) by MineAcademy handles chat channels, filters, anti-spam
 rules, mutes and newcomers. Install `mmcp-chatcontrol.jar` (module id `chatcontrol`) next to it. The settings are in
 `plugins/MMCP-ChatControl/config.yml`.
 

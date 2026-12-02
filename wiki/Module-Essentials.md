@@ -3,7 +3,7 @@
 Lets an agent look up a player's homes, mail, mute and jail status, list warps, kits and jails, and set or delete
 homes and warps, send mail and move the spawn point.
 
-[EssentialsX](https://essentialsx.net/) bundles everyday server features: homes, warps, kits, mail, mutes, jails,
+[EssentialsX](https://modrinth.com/plugin/essentialsx) bundles everyday server features: homes, warps, kits, mail, mutes, jails,
 nicknames and spawn points. Install `mmcp-essentials.jar` (module id `essentials`) next to it; the plugin name it
 checks for is `Essentials`. The spawn actions also need EssentialsSpawn. The settings are in
 `plugins/MMCP-Essentials/config.yml`.

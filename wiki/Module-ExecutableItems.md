@@ -5,9 +5,9 @@ click, a hit or a timer, hand them to players or agent bodies, and roll items ba
 hand-writing YAML. Abilities built from vetted SCore mini-commands are WRITE; command lines that run with server
 power stay ADMIN.
 
-[ExecutableItems](https://ssomar-developement.github.io/Wiki/docs/executableitems) defines custom items in YAML
+[ExecutableItems](https://modrinth.com/plugin/executableitems) defines custom items in YAML
 files: appearance, stats, and activators, which are triggers (right click, hitting an entity, a timer and more)
-with lists of SCore mini-commands or console commands to run. It needs its library SCore. Install
+with lists of SCore mini-commands or console commands to run. It needs its library [SCore](https://modrinth.com/plugin/score) ([documentation](https://splugins.net/docs/executableitems/information-ei)). Install
 `mmcp-executableitems.jar` (module id `executableitems`) when both are running; Citizens is used when present, for
 giving items to agent bodies. The module is compiled against ExecutableItems Premium and reads the triggers and
 feature keys from the installed SCore. On the free edition, the module allows one activator per item and refuses

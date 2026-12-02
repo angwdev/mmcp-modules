@@ -3,7 +3,7 @@
 Lets an agent read how a player's tab list entry and name tag are formatted and change them for now: header and
 footer, tab list prefix, name and suffix, name tag prefix and suffix, or hiding the name tag.
 
-[TAB](https://github.com/NEZNAMY/TAB) formats the player list (header, footer, names) and the name tags above
+[TAB](https://modrinth.com/plugin/tab-was-taken) formats the player list (header, footer, names) and the name tags above
 players' heads. Install `mmcp-tab.jar` (module id `tab`) next to it. The module works through TAB's API, whose
 changes are temporary. The settings are in `plugins/MMCP-TAB/config.yml`.
 

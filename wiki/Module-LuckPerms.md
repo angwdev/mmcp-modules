@@ -4,7 +4,7 @@ Lets an agent look up a player's groups, permissions, prefix and meta, test whet
 grant or remove permissions, parent groups, prefixes, suffixes and meta. The WRITE tool refuses anything that would
 escalate privileges.
 
-[LuckPerms](https://luckperms.net/) stores which permission nodes users and groups have, group inheritance, ranks
+[LuckPerms](https://modrinth.com/plugin/luckperms) stores which permission nodes users and groups have, group inheritance, ranks
 along tracks, and prefixes, suffixes and meta. Install `mmcp-luckperms.jar` (module id `luckperms`) next to it. The
 module is compiled against LuckPerms API 5.5. The settings are in `plugins/MMCP-LuckPerms/config.yml`.
 

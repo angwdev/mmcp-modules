@@ -4,7 +4,7 @@ Lets an agent fill in `%placeholders%` as a given player would see them, which g
 plugins that have no module of their own: a balance, a rank, a statistic. It can also list the installed
 expansions.
 
-[PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI) lets plugins share values as placeholders,
+[PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) lets plugins share values as placeholders,
 provided by installable expansions. Install `mmcp-placeholderapi.jar` (module id `placeholderapi`) next to it. The
 settings are in `plugins/MMCP-PlaceholderAPI/config.yml`.
 

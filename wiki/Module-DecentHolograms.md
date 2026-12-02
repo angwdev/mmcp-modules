@@ -3,7 +3,7 @@
 Lets an agent list and read holograms, put up new ones, move them, rewrite their lines and delete them. Changes are
 saved to DecentHolograms' own files.
 
-[DecentHolograms](https://github.com/DecentSoftware-eu/DecentHolograms) shows floating text, item icons or player
+[DecentHolograms](https://modrinth.com/plugin/decentholograms) shows floating text, item icons or player
 heads at a location, optionally across several pages. Install `mmcp-decentholograms.jar` (module id
 `decentholograms`) next to it. The settings are in `plugins/MMCP-DecentHolograms/config.yml`.
 

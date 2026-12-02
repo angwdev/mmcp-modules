@@ -51,4 +51,4 @@ mini-command, a placeholder as the command name. Also `ACTIONBAR ON` and `ACTION
 a console command or a nested-line mini-command (SCore deletes it just before the command runs, so the command would
 not be the one that was checked). An operator can still write those in ExecutableItems' own editor.
 
-Official pages: [custom commands](https://ssomar-developement.github.io/Wiki/docs/tools-for-all-plugins-score/custom-commands/utility-commands).
+Official pages: [custom commands](https://splugins.net/docs/tools-for-all-plugins-score/custom-commands/utility-commands).

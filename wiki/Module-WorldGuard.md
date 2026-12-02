@@ -4,7 +4,7 @@ Lets an agent look up the regions at a spot or a player's regions, explain who m
 regions, set flags, and add or remove owners and members. It also gives MMCP a protection check, so the in-game
 agent body can't grief inside regions where it isn't allowed.
 
-[WorldGuard](https://enginehub.org/worldguard) protects areas of a world (regions) and controls what happens
+[WorldGuard](https://modrinth.com/plugin/worldguard) protects areas of a world (regions) and controls what happens
 inside them through flags (building, PvP, entry, greeting messages and many more), with owners and members who are
 exempt from some rules. Install `mmcp-worldguard.jar` (module id `worldguard`) next to it. The module is compiled
 against the WorldGuard 7.0 API. The settings are in `plugins/MMCP-WorldGuard/config.yml` (`config-version: 2` in

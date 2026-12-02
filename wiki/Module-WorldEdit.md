@@ -4,9 +4,9 @@ Lets an agent save a build as a schematic, paste schematics, and fill or replace
 capped in size and undoable. The next release adds counting blocks, walls, faces, overlays, smoothing, stacking,
 moving and copying.
 
-[WorldEdit](https://enginehub.org/worldedit) is the standard in-game map editor: it fills, replaces and copies
+[WorldEdit](https://modrinth.com/plugin/worldedit) is the standard in-game map editor: it fills, replaces and copies
 regions of blocks and saves them as schematic files.
-[FastAsyncWorldEdit](https://modrinth.com/plugin/fastasyncworldedit/) (FAWE) is a fork that runs edits off the server
+[FastAsyncWorldEdit](https://modrinth.com/plugin/fastasyncworldedit) (FAWE) is a fork that runs edits off the server
 thread. Install `mmcp-worldedit.jar` (module id `worldedit`) next to FAWE. In the next release the module uses only
 API that WorldEdit 7.3+ and FAWE 2.x share and keeps FAWE-only calls apart, so it runs on plain WorldEdit too. The
 settings are in `plugins/MMCP-WorldEdit/config.yml` (`config-version: 2` in the next release).

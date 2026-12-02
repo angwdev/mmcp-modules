@@ -3,7 +3,7 @@
 Lets an agent see which online players are on Bedrock Edition and with what device, and show a Bedrock player a
 simple form with buttons, then read which button they pressed.
 
-[Floodgate](https://geysermc.org/), part of the Geyser project, lets Bedrock players join a Java server without a
+[Floodgate](https://hangar.papermc.io/GeyserMC/Floodgate), part of the Geyser project, lets Bedrock players join a Java server without a
 Java account and lets plugins show them Bedrock forms. Install `mmcp-floodgate.jar` (module id `floodgate`) next to
 it; the plugin name it checks for is `floodgate`. The settings are in `plugins/MMCP-Floodgate/config.yml`.
 

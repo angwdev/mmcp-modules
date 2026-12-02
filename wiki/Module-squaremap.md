@@ -3,7 +3,7 @@
 Lets an agent draw rectangles, circles, polygons and pins on the server's web map, for example to mark a claim, an
 event area or a shop, and remove them again. It can also list which worlds the map renders.
 
-[squaremap](https://github.com/jpenilla/squaremap) renders the worlds as a web map. Install `mmcp-squaremap.jar`
+[squaremap](https://modrinth.com/plugin/squaremap) renders the worlds as a web map. Install `mmcp-squaremap.jar`
 (module id `squaremap`) next to it. The module draws only on a layer of its own, labelled "MMCP" by default. The
 settings are in `plugins/MMCP-squaremap/config.yml`.
 

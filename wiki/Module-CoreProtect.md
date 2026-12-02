@@ -4,7 +4,7 @@ Lets an agent find out who broke, placed or took what around a spot and when, se
 and name changes, and roll back or restore logged changes within a set radius. It also makes MMCP's own block
 changes show up in CoreProtect, so they can be looked up and rolled back like anyone else's.
 
-[CoreProtect](https://coreprotect.net/) logs block changes, container transactions, item movements, chat, commands
+[CoreProtect](https://modrinth.com/plugin/coreprotect) logs block changes, container transactions, item movements, chat, commands
 and sessions to a database, and can roll changes back. Install `mmcp-coreprotect.jar` (module id `coreprotect`) next
 to it. The module needs CoreProtect API v13 or newer, with the API enabled in CoreProtect's config; otherwise
 MMCP lists the module as `INCOMPATIBLE`. The settings are in `plugins/MMCP-CoreProtect/config.yml`.

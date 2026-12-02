@@ -35,4 +35,4 @@ can be changed with `ei_activator_commands` (ADMIN) or in ExecutableItems' edito
 The free ExecutableItems allows one activator per item and 500 items, and some triggers (LOOP among them) are premium.
 `ei_query list` reports whether the server runs premium.
 
-Official pages: [activators](https://ssomar-developement.github.io/Wiki/docs/executableitems/configurations/activator-configuration/activators-features).
+Official pages: [activators](https://splugins.net/docs/executableitems/configurations/activator-configuration/activators-features).

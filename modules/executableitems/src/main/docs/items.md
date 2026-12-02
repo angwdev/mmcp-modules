@@ -37,4 +37,4 @@ its first-join gift setting. Conditions kept in the file (for example `displayCo
 console commands a condition runs when it fails (keys ending in `Cmds`): the result lists them as `not_cloned`. Add
 abilities afterwards with `ei_activator`.
 
-Official pages: [ExecutableItems wiki](https://ssomar-developement.github.io/Wiki/docs/executableitems).
+Official pages: [ExecutableItems wiki](https://splugins.net/docs/executableitems).
