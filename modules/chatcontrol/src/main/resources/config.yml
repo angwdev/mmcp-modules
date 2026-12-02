@@ -4,9 +4,14 @@
 
 # Layout version. MMCP adds settings from newer releases automatically (with a backup of the old
 # file as config.yml.bak-<time>); leave this number alone.
-config-version: 1
+config-version: 2
 
 messages:
   # Longest message chatcontrol_edit may send, and chatcontrol_query action=check may test, in
   # characters. 1 to 10000.
   max-length: 500
+
+agent-chat:
+  # Tell a player who logs in still writing in the agent chat channel (ChatControl keeps their channel mode across
+  # logins) that every line they type goes to the agent, and how to leave it.
+  remind-on-join: true

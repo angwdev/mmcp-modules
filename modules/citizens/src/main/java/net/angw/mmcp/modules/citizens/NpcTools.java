@@ -22,6 +22,7 @@ import net.citizensnpcs.api.trait.trait.Equipment;
 import net.citizensnpcs.trait.Gravity;
 import net.citizensnpcs.trait.HologramTrait;
 import net.citizensnpcs.trait.LookClose;
+import net.citizensnpcs.trait.PausePathfindingTrait;
 import net.citizensnpcs.trait.ShopTrait;
 import net.citizensnpcs.trait.SitTrait;
 import net.citizensnpcs.trait.SkinTrait;
@@ -46,7 +47,8 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 final class NpcTools {
     static final List<String> TEMPLATES = List.of("shopkeeper", "guard", "greeter", "quest_giver");
     static final List<String> EDIT = List.of("spawn", "despawn", "teleport", "rename", "type", "skin", "equip", "pose", "look_close",
-            "holograms", "nameplate", "protected", "gravity", "collision", "text", "waypoints", "profession");
+            "holograms", "nameplate", "protected", "gravity", "collision", "text", "waypoints", "profession",
+            "pause_pathfinding");
     static final List<String> POSES = List.of("stand", "sit", "sneak", "sleep");
     static final List<String> SLOTS = List.of("hand", "off_hand", "helmet", "chestplate", "leggings", "boots", "body");
 
@@ -231,7 +233,10 @@ final class NpcTools {
                         gravity {id, enabled}; collision {id, enabled}; text {id, lines[], random?, talk_close?, range?, \
                         speech_bubbles?} (what it says on click or when players come close; [] clears); waypoints {id, mode: \
                         linear|wander|none, points[]?, cycle?, x_range?, y_range?} (linear walks the points in order, \
-                        same world, at most 128 blocks apart by default); profession {id, profession} (villagers). Limits on \
+                        same world, at most 128 blocks apart by default); profession {id, profession} (villagers); pause_pathfinding \
+                        {id, enabled, pause_range?, pause_seconds?, right_click?} (a walking NPC stops while a player is \
+                        within pause_range blocks, default 5, and for pause_seconds after, default 5; right_click: also \
+                        when clicked; with look_close it faces them; enabled false removes it). Limits on \
                         names, lines, ranges and points are set in the module's config.yml; the error names the current one.
                         Shown text takes colour and style tags only (<red>, <bold>, <gradient:..>, <br>) and Citizens \
                         placeholders (<p>, <npc>); click and hover tags and any other '<' are refused. Backed up first \
@@ -260,7 +265,10 @@ final class NpcTools {
                         .prop("cycle", Schema.bool("linear: walk back and forth instead of looping"))
                         .prop("x_range", Schema.integer("wander: horizontal range (default 10, at most 64 by default)").min(1))
                         .prop("y_range", Schema.integer("wander: vertical range (default 2, at most 16 by default)").min(1))
-                        .prop("profession", Schema.string("Villager profession").maxLength(32)))
+                        .prop("profession", Schema.string("Villager profession").maxLength(32))
+                        .prop("pause_range", Schema.number("pause_pathfinding: player distance that stops it (default 5)").range(1, 32))
+                        .prop("pause_seconds", Schema.number("pause_pathfinding: how long it stays stopped (default 5)").range(0.5, 600))
+                        .prop("right_click", Schema.bool("pause_pathfinding: also stop when clicked")))
                 .effect(Effect.WRITE)
                 .handler(this::editHandler);
     }
@@ -342,6 +350,19 @@ final class NpcTools {
             case "collision" -> n.data().setPersistent(NPC.Metadata.COLLIDABLE, a.bool("enabled", true));
             case "text" -> text(n, a);
             case "waypoints" -> waypoints(n, a);
+            case "pause_pathfinding" -> {
+                if (!a.bool("enabled", true)) {
+                    n.removeTrait(PausePathfindingTrait.class);
+                    m.put("pause_pathfinding", false);
+                } else {
+                    PausePathfindingTrait t = n.getOrAddTrait(PausePathfindingTrait.class);
+                    t.setPlayerRange(a.optDouble("pause_range", 5));
+                    t.setPauseDuration((int) Math.round(a.optDouble("pause_seconds", 5) * 20));
+                    t.setPauseOnRightClick(a.bool("right_click", false));
+                    m.put("pause_pathfinding", Map.of("range", t.getPlayerRangeInBlocks(), "pause_ticks", t.getPauseDuration(),
+                            "right_click", t.pauseOnRightClick()));
+                }
+            }
             case "profession" -> {
                 Villager.Profession p = profession(a.nonBlank("profession"));
                 EntityType t = n.getEntity() != null ? n.getEntity().getType() : null;

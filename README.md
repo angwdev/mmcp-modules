@@ -45,9 +45,9 @@ values. Needs MMCP 0.2.0 or later (API 1.4).
 | `squaremap` | squaremap | `squaremap_query`, `squaremap_edit` |
 | `chunky` | Chunky | `chunky_query`, `chunky_edit` |
 | `realisticseasons` | RealisticSeasons | `realisticseasons_query`, `realisticseasons_edit` |
-| `chatcontrol` | ChatControl | `chatcontrol_query`, `chatcontrol_edit`; the agent's private chat channel |
+| `chatcontrol` | ChatControl | `chatcontrol_query`, `chatcontrol_edit`; the agent's private chat channel (players who log in still writing in it are reminded) |
 | `floodgate` | Floodgate | `floodgate_query`, `floodgate_edit` |
-| `citizens` | Citizens | `npc_query`, `npc_create`, `npc_edit`, `npc_shop`, `npc_commands`ᴬ, `npc_remove`ᴰ, `npc_restore`ᴰ; the old `citizens_*` names stay as deprecated aliases |
+| `citizens` | Citizens | `npc_query`, `npc_create`, `npc_edit` (incl. `pause_pathfinding`: a walking NPC stops while a player is near), `npc_shop`, `npc_commands`ᴬ, `npc_remove`ᴰ, `npc_restore`ᴰ; the old `citizens_*` names stay as deprecated aliases |
 | `denizen` | Denizen | `denizen_meta`, `denizen_script_check`, `denizen_script`ᴬ, `denizen_run`ᴬ, `denizen_query`, `denizen_edit` (flags) |
 | `executableitems` | ExecutableItems, SCore | `ei_query`, `ei_item`, `ei_activator`, `ei_activator_commands`ᴬ, `ei_give`, `ei_remove`ᴰ, `ei_restore`ᴰ; the old `executableitems_*` names stay as deprecated aliases |
 | `mypet` | MyPet | `mypet_query`, `mypet_command`, `mypet_edit`, `mypet_remove`ᴰ, `mypet_restore`ᴰ; tells the agent body which entities are pets |

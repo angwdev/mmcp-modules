@@ -66,6 +66,34 @@ public final class ChatControlModule implements Addon {
         // After ChatControl's rules (anti-spam, filters) ran and before it delivers: HIGHEST, not MONITOR,
         // because the recipients are narrowed here.
         s.on(ChannelPostChatEvent.class, EventPriority.HIGHEST, true, this::onChannelChat);
+        s.on(org.bukkit.event.player.PlayerJoinEvent.class, ev -> remindLater(ev.getPlayer(), 0));
+    }
+
+    /**
+     * ChatControl puts a player back into the channels they were in, in the same mode: someone who last wrote in the
+     * agent channel sends every chat line to the agent after logging in again (each one a paid task). They are told.
+     * ChatControl loads its player data after the join, so this waits for it (up to 15 s).
+     */
+    private void remindLater(Player p, int tries) {
+        AgentChannel chat = s.agentChannel();
+        if (!chat.enabled() || !s.config().getBoolean("agent-chat.remind-on-join", true) || tries > 30) return;
+        Bukkit.getScheduler().runTaskLater(s.plugin(), () -> {
+            if (!p.isOnline()) return;
+            if (!ChatControlAPI.isPlayerCached(p)) {
+                remindLater(p, tries + 1);
+                return;
+            }
+            try {
+                org.mineacademy.chatcontrol.model.Channel ch = org.mineacademy.chatcontrol.model.Channel.findChannel(chat.channel());
+                if (ch != null && ch.isInChannel(p) && ch.getChannelMode(p) == org.mineacademy.chatcontrol.model.ChannelMode.WRITE) {
+                    p.sendMessage(net.kyori.adventure.text.Component.text("You are writing in the '" + chat.channel()
+                            + "' channel: everything you type goes to the agent. Type /channel leave " + chat.channel()
+                            + " (or join another channel) to chat normally.", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+                }
+            } catch (RuntimeException | LinkageError e) {
+                s.logger().fine("agent channel reminder skipped: " + e);
+            }
+        }, 10);
     }
 
     @Override
