@@ -1,0 +1,6 @@
+# Sources of src/main/docs, copied into the docs pack (pack.properties) and shown in each page's header.
+# The MyPet wiki (GitBook) has no license statement for its text (the plugin code is
+# LGPL-3.0), so every page is written in our own words from the MyPet 4.1.4 jar and links the official pages.
+mypet.url=https://wiki.mypet-plugin.com
+mypet.version=4.1.4
+mypet.license=own words (the wiki text has no license); links to the official pages

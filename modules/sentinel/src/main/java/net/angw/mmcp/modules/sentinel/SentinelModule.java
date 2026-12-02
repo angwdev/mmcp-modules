@@ -1,0 +1,153 @@
+package net.angw.mmcp.modules.sentinel;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.angw.mmcp.api.Addon;
+import net.angw.mmcp.api.AddonServices;
+import net.angw.mmcp.api.MmcpApi;
+import net.angw.mmcp.api.Args;
+import net.angw.mmcp.api.CallContext;
+import net.angw.mmcp.api.Effect;
+import net.angw.mmcp.api.Schema;
+import net.angw.mmcp.api.ToolDef;
+import net.angw.mmcp.api.ToolError;
+import net.angw.mmcp.api.ToolResult;
+import net.citizensnpcs.api.CitizensAPI;
+import net.citizensnpcs.api.npc.NPC;
+import org.mcmonkey.sentinel.SentinelTrait;
+
+/** Sentinel combat NPCs (never applied to MMCP agent bodies: Sentinel drives the navigator). */
+public final class SentinelModule implements Addon {
+    private static final List<String> EDIT = List.of("enable", "add_target", "remove_target", "add_ignore", "remove_ignore",
+            "add_avoid", "remove_avoid", "stats", "guard", "unguard");
+    private AddonServices s;
+
+
+    @Override
+    public String id() {
+        return "sentinel";
+    }
+
+    @Override
+    public String apiVersion() {
+        return MmcpApi.VERSION;
+    }
+
+    @Override
+    public List<String> targetPlugins() {
+        return List.of("Citizens", "Sentinel");
+    }
+
+    /** Citizens is enabled before it has loaded its NPCs. */
+    @Override
+    public String readyEvent() {
+        return "net.citizensnpcs.api.event.CitizensEnableEvent";
+    }
+
+    @Override
+    public void enable(AddonServices s) {
+        this.s = s;
+    }
+
+    @Override
+    public void probe() throws Exception {
+        SentinelTrait.class.getField("allTargets");
+        CitizensAPI.getTraitFactory().getTraitClass("sentinel");
+    }
+
+    private static NPC npc(Args a) {
+        NPC n = CitizensAPI.getNPCRegistry().getById(a.integer("id"));
+        if (n == null) throw ToolError.notFound("No Citizens NPC with id " + a.integer("id"));
+        return n;
+    }
+
+    private static SentinelTrait trait(NPC n) {
+        SentinelTrait t = n.getTraitNullable(SentinelTrait.class);
+        if (t == null) throw ToolError.invalid("NPC " + n.getId() + " is not a Sentinel; use sentinel_edit action=enable first");
+        return t;
+    }
+
+    @Override
+    public List<ToolDef> tools() {
+        return List.of(
+                ToolDef.builder("sentinel_query")
+                        .title("Sentinel: NPC combat settings")
+                        .description("For a Citizens NPC with the Sentinel trait: health, damage, armor, range, attack rate, respawn time, invincibility, guarded player, and its target / ignore / avoid lists (e.g. \"monsters\", \"player:Steve\").")
+                        .schema(Schema.object().req("id", Schema.integer("Citizens NPC id")))
+                        .effect(Effect.READ)
+                        .handler((a, ctx) -> ToolResult.of(s.sync(() -> describe(trait(npc(a)))))),
+                ToolDef.builder("sentinel_edit")
+                        .title("Sentinel: configure NPC")
+                        .description("""
+                                Actions on a Citizens NPC: enable (add the Sentinel trait); add_target / remove_target / add_ignore / \
+                                remove_ignore / add_avoid / remove_avoid {value} using Sentinel's target syntax (monsters, \
+                                players, npcs, zombie, player:NAME, ...); stats {health?, damage?, armor?, range?, attack_rate_ticks?, \
+                                respawn_seconds?, invincible?, speed?}; guard {player}; unguard.""")
+                        .schema(Schema.object()
+                                .req("id", Schema.integer("Citizens NPC id"))
+                                .req("action", Schema.enumOf("Action", EDIT))
+                                .prop("value", Schema.string("Target expression"))
+                                .prop("health", Schema.number(null).range(1, 2048)).prop("damage", Schema.number(null).range(-1, 1000))
+                                .prop("armor", Schema.number(null).range(-1, 1)).prop("range", Schema.number(null).range(1, 200))
+                                .prop("attack_rate_ticks", Schema.integer(null).range(1, 2000))
+                                .prop("respawn_seconds", Schema.integer(null).range(-1, 86400))
+                                .prop("invincible", Schema.bool(null)).prop("speed", Schema.number(null).range(0, 10))
+                                .prop("player", Schema.string(null)))
+                        .effect(Effect.WRITE)
+                        .handler(this::edit));
+    }
+
+    private static Map<String, Object> describe(SentinelTrait t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("health", t.health);
+        m.put("damage", t.damage);
+        m.put("armor", t.armor);
+        m.put("range", t.range);
+        m.put("attack_rate_ticks", t.attackRate);
+        m.put("respawn_ticks", t.respawnTime);
+        m.put("invincible", t.invincible);
+        m.put("speed", t.speed);
+        m.put("targets", t.allTargets.targets);
+        m.put("ignores", t.allIgnores.targets);
+        m.put("avoids", t.allAvoids.targets);
+        UUID g = t.getGuarding();
+        if (g != null) m.put("guarding", g.toString());
+        return m;
+    }
+
+    private ToolResult edit(Args a, CallContext ctx) throws Exception {
+        String action = a.action("action", EDIT);
+        return ToolResult.of(s.sync(() -> {
+            NPC n = npc(a);
+            if (n.getOwningRegistry() != CitizensAPI.getNPCRegistry()) throw ToolError.invalid("Only server NPCs, not MMCP agent bodies");
+            if (action.equals("enable")) {
+                return describe(n.getOrAddTrait(SentinelTrait.class));
+            }
+            SentinelTrait t = trait(n);
+            switch (action) {
+                case "add_target" -> t.addTarget(a.nonBlank("value"));
+                case "remove_target" -> t.removeTarget(a.nonBlank("value"));
+                case "add_ignore" -> t.addIgnore(a.nonBlank("value"));
+                case "remove_ignore" -> t.removeIgnore(a.nonBlank("value"));
+                case "add_avoid" -> t.addAvoid(a.nonBlank("value"));
+                case "remove_avoid" -> t.removeAvoid(a.nonBlank("value"));
+                case "stats" -> {
+                    if (a.has("health")) t.setHealth(a.number("health"));
+                    if (a.has("damage")) t.damage = a.number("damage");
+                    if (a.has("armor")) t.armor = a.number("armor");
+                    if (a.has("range")) t.range = a.number("range");
+                    if (a.has("attack_rate_ticks")) t.attackRate = a.integer("attack_rate_ticks");
+                    if (a.has("respawn_seconds")) t.respawnTime = a.integer("respawn_seconds") * 20L;
+                    if (a.has("invincible")) t.setInvincible(a.bool("invincible", false));
+                    if (a.has("speed")) t.speed = a.number("speed");
+                }
+                case "guard" -> t.setGuarding(s.player(a.string("player")).getUniqueId());
+                case "unguard" -> t.setGuarding((UUID) null);
+                default -> throw new IllegalStateException();
+            }
+            return describe(t);
+        }));
+    }
+}

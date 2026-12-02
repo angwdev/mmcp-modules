@@ -1,0 +1,8 @@
+# Sources of src/main/docs, copied into the docs pack (pack.properties) and shown in each page's header.
+# The ExecutableItems and SCore documentation is "(c) SPlugins. All rights reserved." with no licence,
+# so every page is written in our own words from the ExecutableItems Premium 7.26.11.2 and
+# SCore 5.26.11.2 jars and links the official page it covers. ei_query schema reads the key, trigger and
+# mini-command catalog from the installed plugins at runtime instead of bundling their text.
+executableitems.url=https://ssomar-developement.github.io/Wiki/docs/executableitems (also splugins.net)
+executableitems.version=7.26.11.2 (Premium), SCore 5.26.11.2
+executableitems.license=own words (the official docs are all rights reserved); links to the official pages

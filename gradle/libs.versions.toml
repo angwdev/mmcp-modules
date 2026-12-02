@@ -1,0 +1,9 @@
+# Versions of the plugin APIs that have a usable Maven artifact. The other plugins' jars are copied into libs/ by
+# scripts/fetch-libs.sh and referenced by file (see modules/*/build.gradle.kts).
+[versions]
+luckperms = "5.5"
+worldguard = "7.0.19"
+
+[libraries]
+luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
+worldguard-bukkit = { module = "com.sk89q.worldguard:worldguard-bukkit", version.ref = "worldguard" }

@@ -1,0 +1,275 @@
+// Real meta blocks copied from Denizen 0d2ed00c and Denizen-Core e98d6ff2 (MIT, (c) The Denizen Script Team) for the parser test.
+    // <--[command]
+    // @Name Narrate
+    // @Syntax narrate [<text>] (targets:<player>|...) (format:<script>) (per_player) (from:<uuid>)
+    // @Required 1
+    // @Maximum 5
+    // @Short Shows some text to the player.
+    // @Group player
+    //
+    // @Description
+    // Prints some text into the target's chat area. If no target is specified it will default to the attached player or the console.
+    //
+    // You can format the text with <@link language Format Script Containers> using the 'format' argument, or with the "narrate" format type (see <@link language Script Formats>).
+    //
+    // Optionally use 'per_player' with a list of player targets, to have the tags in the text input be reparsed for each and every player.
+    // So, for example, "- narrate 'hello <player.name>' targets:<server.online_players>"
+    // would normally say "hello bob" to every player (every player sees the exact same name in the text, ie bob sees "hello bob", steve also sees "hello bob", etc)
+    // but if you use "per_player", each player online would see their own name (so bob sees "hello bob", steve sees "hello steve", etc).
+    //
+    // Optionally, specify 'from:<uuid>' to indicate that message came from a specific UUID (used for things like the vanilla client social interaction block option).
+    //
+    // @Tags
+    // None
+    //
+    // @Usage
+    // Use to narrate text to the player.
+    // - narrate "Hello World!"
+    //
+    // @Usage
+    // Use to narrate text to a list of players.
+    // - narrate "Hello there." targets:<[player]>|<[someplayer]>|<[thatplayer]>
+    //
+    // @Usage
+    // Use to narrate text to a unique message to every player on the server.
+    // - narrate "Hello <player.name>, your secret code is <util.random.duuid>." targets:<server.online_players> per_player
+    // -->
+
+    // <--[property]
+    // @object ItemTag
+    // @name rarity
+    // @input ElementTag
+    // @description
+    // Controls an item's rarity <@link language Item Components>.
+    // See <@link url https://jd.papermc.io/paper/org/bukkit/inventory/ItemRarity.html> for valid rarity values.
+    // @mechanism
+    // Provide no input to reset the item to its default value.
+    // -->
+
+    // <--[ObjectType]
+    // @name AreaObject
+    // @ExampleTagBase cuboid[my_noted_cuboid]
+    // @ExampleValues my_cuboid_note
+    // @ExampleForReturns
+    // - note %VALUE% as:my_new_area
+    // @prefix None
+    // @base None
+    // @format
+    // N/A
+    //
+    // @description
+    // "AreaObject" is a pseudo-ObjectType that represents any object that indicates a world-space area, such as a CuboidTag.
+    //
+    // @Matchable
+    // AreaObject matchers (applies to CuboidTag, EllipsoidTag, PolygonTag, ...), sometimes identified as "<area>":
+    // "cuboid" plaintext: matches if the area is a CuboidTag.
+    // "ellipsoid" plaintext: matches if the area is an EllipsoidTag.
+    // "polygon" plaintext: matches if the area is a PolygonTag.
+    // "area_flagged:<flag>": a Flag Matchable for AreaObject flags.
+    // Area note name: matches if the AreaObject's note name matches the given advanced matcher.
+    //
+    // -->
+
+    // <--[extension]
+    // @name Note Command Extension
+    // @target_type command
+    // @target_name Note
+    // @Description
+    // Notable object types: CuboidTag, EllipsoidTag, PolygonTag, LocationTag, InventoryTag
+    // @Tags
+    // <server.notes[<type>]>
+    // <CuboidTag.note_name>
+    // <EllipsoidTag.note_name>
+    // <PolygonTag.note_name>
+    // <InventoryTag.note_name>
+    // <LocationTag.note_name>
+    // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.bounding_box>
+        // @returns CuboidTag
+        // @description
+        // Returns a cuboid approximately representing the maximal bounding box of the area (anything this cuboid does not contain, is also not contained by the area, but not vice versa).
+        // For single-member CuboidTags, this tag returns a copy of the cuboid.
+        // @example
+        // # Notes the polygon's bounding box to efficiently check when things are near the polygon, even if not exactly inside.
+        // - note <polygon[my_poly].bounding_box> my_bound_box
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.world>
+        // @returns WorldTag
+        // @description
+        // Returns the area's world.
+        // @example
+        // - narrate "The cuboid, 'my_cuboid', is in world: <cuboid[my_cuboid].world.name>!"
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.players>
+        // @returns ListTag(PlayerTag)
+        // @description
+        // Gets a list of all players currently within the area.
+        // @example
+        // # Narrates a list of players' names that are within the area.
+        // # For example: "List of players in 'my_cuboid': steve, alex, john, jane"
+        // - narrate "List of players in 'my_cuboid': <cuboid[my_cuboid].players.formatted>"
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.npcs>
+        // @returns ListTag(NPCTag)
+        // @description
+        // Gets a list of all NPCs currently within the area.
+        // @example
+        // # Narrates a list of NPCs' names that are within the area.
+        // # For example: "List of NPCs in 'my_cuboid': steve, alex, john, jane"
+        // - narrate "List of NPCs in 'my_cuboid': <cuboid[my_cuboid].npcs.formatted>"
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.entities[(<matcher>)]>
+        // @returns ListTag(EntityTag)
+        // @description
+        // Gets a list of all entities currently within the area, with an optional search parameter for the entity.
+        // @example
+        // # Spawns a flash particle at the location of every axolotl in the cuboid.
+        // - foreach <cuboid[my_cuboid].entities[axolotl]> as:entity:
+        //     - playeffect effect:flash at:<[entity].location>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.living_entities>
+        // @returns ListTag(EntityTag)
+        // @description
+        // Gets a list of all living entities currently within the area.
+        // This includes Players, mobs, NPCs, etc., but excludes dropped items, experience orbs, etc.
+        // @example
+        // # Narrates the name of all the living entities within the area.
+        // - foreach <cuboid[my_cuboid].living_entities> as:entity:
+        //      - narrate <[entity].name>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.contains[<location>]>
+        // @returns ElementTag(Boolean)
+        // @description
+        // Returns a boolean indicating whether the specified location is inside this area.
+        // @example
+        // # Checks to see if "my_cuboid" contains the player's location.
+        // - if <cuboid[my_cuboid].contains[<player.location>]>:
+        //      - narrate "You are within 'my_cuboid'!"
+        // - else:
+        //      - narrate "You are NOT within 'my_cuboid'!"
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.blocks[(<matcher>)]>
+        // @returns ListTag(LocationTag)
+        // @description
+        // Returns each block location within the area.
+        // Optionally, specify a material matcher to only return locations with that block type.
+        // @example
+        // # Spawns a debugblock to highlight every plank-type block in the area.
+        // - debugblock <cuboid[my_cuboid].blocks[*planks]>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.spawnable_blocks[(<matcher>)]>
+        // @returns ListTag(LocationTag)
+        // @description
+        // Returns each LocationTag within the area that is safe for players or similar entities to spawn in.
+        // Optionally, specify a material matcher to only return locations with that block type.
+        // Uses the same spawnable check as <@link tag LocationTag.is_spawnable>
+        // @example
+        // # Spawns a creeper at a random spawnable block within the area.
+        // - spawn creeper <cuboid[my_cuboid].spawnable_blocks.random>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.blocks_flagged[<flag_name>]>
+        // @returns ListTag(LocationTag)
+        // @description
+        // Gets a list of all block locations with a specified flag within the area.
+        // Searches the internal flag lists, rather than through all possible blocks.
+        // @example
+        // # Spawns a debugblock to highlight every block in the cuboid that has the location flag 'my_flag'.
+        // - debugblock <cuboid[my_cuboid].blocks_flagged[my_flag]>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.shell>
+        // @returns ListTag(LocationTag)
+        // @description
+        // Returns each block location on the 3D outer shell of the area.
+        // This tag is useful for displaying particles or blocks to mark the boundary of the area.
+        // @example
+        // # Spawns a hollow sphere of fire around the player.
+        // - playeffect effect:flame at:<player.location.to_ellipsoid[5,5,5].shell> offset:0
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.is_within[<cuboid>]>
+        // @returns ElementTag(Boolean)
+        // @description
+        // Returns whether this area is fully inside another cuboid.
+        // @example
+        // # Checks to see if "my_cuboid" is within "my_bigger_cuboid".
+        // - if <cuboid[my_cuboid].is_within[<cuboid[my_bigger_cuboid]>]>:
+        //      - narrate "It is fully within 'my_bigger_cuboid'!"
+        // - else:
+        //      - narrate "It is not fully within 'my_bigger_cuboid'!"
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.with_world[<world>]>
+        // @returns AreaObject
+        // @description
+        // Returns a copy of the area, with the specified world.
+        // @example
+        // # Notes a copy of "my_cuboid" with the same coordinates transposed from the overworld to the end world.
+        // - note my_new_cuboid <cuboid[my_cuboid].with_world[world_the_end]>
+        // -->
+
+        // <--[tag]
+        // @attribute <AreaObject.approximate_overlap_areas>
+        // @returns ListTag(AreaObject)
+        // @description
+        // Returns a list of all noted areas that approximately overlap this area.
+        // May be inaccurate for objects with complex shapes.
+        // Errs on the side of over-inclusion (ie areas that don't overlap may be in the list, but areas that do overlap will never be excluded).
+        // -->
+
+    // <--[event]
+    // @Events
+    // player breaks block
+    // player breaks <material>
+    //
+    // @Regex ^on player breaks [^\s]+$
+    //
+    // @Synonyms player mines block,player mines ore,player digs block
+    //
+    // @Group Player
+    //
+    // @Location true
+    // @Switch with:<item> to only process the event when the player is breaking the block with a specified item.
+    //
+    // @Cancellable true
+    //
+    // @Triggers when a player breaks a block.
+    //
+    // @Context
+    // <context.location> returns the LocationTag the block was broken at.
+    // <context.material> returns the MaterialTag of the block that was broken.
+    // <context.xp> returns how much XP will be dropped.
+    // <context.should_drop_items> returns whether the event will drop items.
+    //
+    // @Determine
+    // "NOTHING" to make the block drop no items.
+    // ListTag(ItemTag) to make the block drop a specified list of items.
+    // ElementTag(Number) to set the amount of xp to drop.
+    //
+    // @Player Always.
+    //
+    // -->
+

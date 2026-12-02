@@ -1,0 +1,150 @@
+package net.angw.mmcp.modules.chatcontrol;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.angw.mmcp.api.Addon;
+import net.angw.mmcp.api.AgentChannel;
+import net.angw.mmcp.api.AddonServices;
+import net.angw.mmcp.api.MmcpApi;
+import net.angw.mmcp.api.Effect;
+import net.angw.mmcp.api.ErrorCode;
+import net.angw.mmcp.api.Schema;
+import net.angw.mmcp.api.ToolDef;
+import net.angw.mmcp.api.ToolError;
+import net.angw.mmcp.api.ToolResult;
+import net.angw.mmcp.api.Untrusted;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventPriority;
+import org.mineacademy.chatcontrol.api.ChannelPostChatEvent;
+import org.mineacademy.chatcontrol.api.ChatControlAPI;
+import org.mineacademy.chatcontrol.model.Checker;
+
+/**
+ * ChatControl static API; every per-player call is guarded with isPlayerCached (they throw otherwise).
+ * Also the agent chat channel ({@code agent.chat}): lines written there go to the agent as /agent would,
+ * and (private: true) reach no one but the writer.
+ */
+public final class ChatControlModule implements Addon {
+    private AddonServices s;
+
+
+    @Override
+    public String id() {
+        return "chatcontrol";
+    }
+
+    @Override
+    public String apiVersion() {
+        return MmcpApi.VERSION;
+    }
+
+    @Override
+    public List<String> targetPlugins() {
+        return List.of("ChatControl");
+    }
+
+    @Override
+    public void probe() {
+        ChatControlAPI.isChatMuted();
+    }
+
+    @Override
+    public void enable(AddonServices s) {
+        this.s = s;
+        AgentChannel chat = s.agentChannel();
+        if (chat.enabled() && !ChatControlAPI.isChannelInstalled(chat.channel())) {
+            s.logger().info("Agent chat: ChatControl has no channel '" + chat.channel() + "' yet. Add it under Channels.List "
+                    + "in ChatControl's settings.yml (docs/AGENT.md has one ready), then /chc reload.");
+        }
+        // After ChatControl's rules (anti-spam, filters) ran and before it delivers: HIGHEST, not MONITOR,
+        // because the recipients are narrowed here.
+        s.on(ChannelPostChatEvent.class, EventPriority.HIGHEST, true, this::onChannelChat);
+    }
+
+    @Override
+    public Map<String, Object> status() {
+        AgentChannel chat = s.agentChannel();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("agent_chat", chat.enabled() ? chat.channel() : "off");
+        if (chat.enabled()) {
+            try {
+                m.put("agent_channel_installed", ChatControlAPI.isChannelInstalled(chat.channel()));
+            } catch (RuntimeException e) {
+                m.put("agent_channel_installed", "unknown");
+            }
+        }
+        return m;
+    }
+
+    /** Any thread (ChatControl posts player chat asynchronously). */
+    private void onChannelChat(ChannelPostChatEvent ev) {
+        AgentChannel chat = s.agentChannel();
+        if (!chat.enabled() || !ev.getChannel().getName().equalsIgnoreCase(chat.channel())) return;
+        if (!(ev.getSender() instanceof Player player)) return;
+        if (ev.isCancelledSilently()) return; // a rule hid it: ChatControl shows it to the writer only, the agent ignores it
+        if (chat.hideOthers()) ev.getRecipients().removeIf(p -> !p.getUniqueId().equals(player.getUniqueId()));
+        String text = MiniMessage.miniMessage().stripTags(ev.getMessage()).strip();
+        if (text.isEmpty()) return;
+        Bukkit.getScheduler().runTask(s.plugin(), () -> {
+            if (player.isOnline()) chat.submit(player, text);
+        });
+    }
+
+    private Player cached(String name) {
+        Player p = s.onlinePlayer(name);
+        if (!ChatControlAPI.isPlayerCached(p)) throw new ToolError(ErrorCode.BUSY, "ChatControl has not loaded " + p.getName() + " yet; retry shortly.");
+        return p;
+    }
+
+    @Override
+    public List<ToolDef> tools() {
+        return List.of(
+                ToolDef.builder("chatcontrol_query")
+                        .title("ChatControl: state and rule check")
+                        .description("Actions: status (global chat mute), channel {channel} (is it installed?), newcomer {player}, check {player, message}: would ChatControl's rules block or rewrite this message from that player (nothing is sent).")
+                        .schema(Schema.object()
+                                .req("action", Schema.enumOf("Action", "status", "channel", "newcomer", "check"))
+                                .prop("player", Schema.string(null)).prop("channel", Schema.string(null))
+                                .prop("message", Schema.string(null).maxLength(500)))
+                        .effect(Effect.READ)
+                        .handler((a, ctx) -> ToolResult.of(s.sync(() -> {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            switch (a.action("action", List.of("status", "channel", "newcomer", "check"))) {
+                                case "status" -> m.put("chat_muted", ChatControlAPI.isChatMuted());
+                                case "channel" -> m.put("installed", ChatControlAPI.isChannelInstalled(a.nonBlank("channel")));
+                                case "newcomer" -> m.put("newcomer", ChatControlAPI.isNewcomer(cached(a.string("player"))));
+                                default -> {
+                                    Checker c = ChatControlAPI.checkMessage(cached(a.string("player")), a.string("message"));
+                                    m.put("blocked_silently", c.isCancelledSilently());
+                                    m.put("rewritten", c.isMessageChanged());
+                                    m.put("result", Untrusted.wrap("chatcontrol", c.getMessage()));
+                                }
+                            }
+                            return m;
+                        }))),
+                ToolDef.builder("chatcontrol_edit")
+                        .title("ChatControl: send to channel")
+                        .description("Sends a message into a ChatControl channel as the console (send {channel, message}). Use chat_send for plain broadcasts.")
+                        .schema(Schema.object()
+                                .req("action", Schema.enumOf("Action", "send"))
+                                .req("channel", Schema.string(null)).req("message", Schema.string(null).maxLength(500)))
+                        .effect(Effect.WRITE)
+                        .handler((a, ctx) -> ToolResult.of(s.sync(() -> {
+                            String msg = a.nonBlank("message");
+                            String low = msg.toLowerCase(Locale.ROOT);
+                            if (low.contains("run_command") || low.contains("<click")) {
+                                throw new ToolError(ErrorCode.TIER_DENIED, "Messages with click actions need ADMIN.");
+                            }
+                            String ch = a.nonBlank("channel");
+                            if (!ChatControlAPI.isChannelInstalled(ch)) throw ToolError.notFound("No ChatControl channel '" + ch + "'");
+                            ChatControlAPI.sendMessage(Bukkit.getConsoleSender(), ch, msg);
+                            return Map.of("sent", true, "channel", ch);
+                        }))));
+    }
+}

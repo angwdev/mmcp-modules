@@ -1,0 +1,25 @@
+# Sources of the docs pack and of the structured meta (mmcp/denizen/meta.json.gz), copied into pack.properties and
+# shown in each page's header. Every source is MIT and bundled with its license (licenses/, and the `license` page).
+# The build fetches each archive once into the git-ignored .cache/ folder and refuses it unless the sha256 matches.
+# To move to a new Denizen build: find its commits on the CI build pages, update commit, archive and sha256 here, and
+# set denizen.build/denizen-core.build to the build numbers the server reports (the catalog warns on a mismatch).
+denizen.url=https://github.com/DenizenScript/Denizen
+denizen.commit=0d2ed00c85aa08133582799b44431a8c4a6a1d8f
+denizen.build=7314
+denizen.archive=https://codeload.github.com/DenizenScript/Denizen/tar.gz/0d2ed00c85aa08133582799b44431a8c4a6a1d8f
+denizen.sha256=3d111c25ee86b4303b9df50f5d2e5afd925d413b71be1b295fb13107e1762fea
+denizen.license=MIT (c) 2019-2026 The Denizen Script Team
+denizen-core.url=https://github.com/DenizenScript/Denizen-Core
+denizen-core.commit=e98d6ff2ba30d1bc3015967e25da19e5ddfdb51c
+denizen-core.build=1417
+denizen-core.archive=https://codeload.github.com/DenizenScript/Denizen-Core/tar.gz/e98d6ff2ba30d1bc3015967e25da19e5ddfdb51c
+denizen-core.sha256=882b1907a67e66b37f3f2a545537e2d9f40a9cac8a677d3ef7409d828e0452d3
+denizen-core.license=MIT (c) 2019-2026 The Denizen Script Team
+guide.url=https://guide.denizenscript.com/
+guide.commit=54e4299a9933d5b701f1536cf3b8b02054f1bd46
+guide.archive=https://codeload.github.com/DenizenScript/Denizen-Beginners-Guide/tar.gz/54e4299a9933d5b701f1536cf3b8b02054f1bd46
+guide.sha256=afb995fd757b6cd817435cbcfef0e96f27946aa3e2b4807b1acbf04270484a27
+guide.license=MIT (c) 2019-2025 The Denizen Script Team
+sharpdenizentools.url=https://github.com/DenizenScript/SharpDenizenTools
+sharpdenizentools.commit=26db7feb
+sharpdenizentools.license=MIT (c) 2020-2026 The DenizenScript Team; its meta parsing and script-check rules are ported to Java here
